@@ -6,6 +6,8 @@
 #include "fs.h"
 #include "fb.h"
 #include "de.h"
+#include "cpu.h"
+#include "linux.h"
 #include "shell.h"
 
 struct mb_info {
@@ -72,7 +74,7 @@ void kmain(uint32_t magic, const struct mb_info *mbi) {
             rp = mbi->r_pos; gp = mbi->g_pos; bp = mbi->b_pos;
         }
     }
-    if (heap_end > (1u << 30)) heap_end = 1u << 30;
+    if (heap_end > USER_LO) heap_end = USER_LO;      /* above that is where Linux programs live */
     heap_init(heap_start, heap_end);
     timer_init();
     rng_seed((uint32_t)rdtsc() | 1);
@@ -100,6 +102,13 @@ void kmain(uint32_t magic, const struct mb_info *mbi) {
         ok(msg);
     } else kputs("[ MEH  ] no initrd: the ports tree is empty\n");
     fs_mkdir_p("/bin"); fs_mkdir_p("/lib"); fs_mkdir_p("/var/spm"); fs_mkdir_p("/home");
+    cpu_init();
+    linux_init();
+    if (paging_ok()) {
+        ksnprintf(msg, sizeof msg, "slop-linux: paging on, ring 3 ready, %u MiB for Linux programs", frames_total() / 256);
+        ok(msg);
+        if (fs_lookup("/bin/busybox")) ok("slop-linux: found BusyBox. Real Linux programs: go.");
+    } else kputs("[ MEH  ] slop-linux: not enough RAM for Linux programs\n");
     kstrlcpy(fs_cwd, "/home", FS_PATH);
     ok("slopsh: ready to slop");
 

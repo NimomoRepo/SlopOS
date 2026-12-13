@@ -110,20 +110,72 @@ fs_node *fs_write(const char *abs, const void *data, size_t len) {
     kfree(n->data);
     n->data = buf;
     n->size = len;
+    n->cap = len + 1;
     return n;
 }
 int fs_append(const char *abs, const void *data, size_t len) {
     fs_node *n = fs_lookup(abs);
     if (!n) return fs_write(abs, data, len) ? 0 : -1;
     if (n->dir) return -1;
-    char *buf = kmalloc(n->size + len + 1);
-    if (!buf) return -1;
-    memcpy(buf, n->data, n->size);
-    memcpy(buf + n->size, data, len);
-    buf[n->size + len] = 0;
-    kfree(n->data);
-    n->data = buf;
+    if (n->size + len + 1 > n->cap) {           /* grow geometrically: Linux programs append in small chunks */
+        size_t cap = n->cap < 64 ? 64 : n->cap;
+        while (cap < n->size + len + 1) cap *= 2;
+        char *buf = krealloc(n->data, cap);
+        if (!buf) return -1;
+        n->data = buf;
+        n->cap = cap;
+    }
+    memcpy(n->data + n->size, data, len);
     n->size += len;
+    n->data[n->size] = 0;
+    return 0;
+}
+int fs_write_at(const char *abs, size_t off, const void *data, size_t len) {
+    fs_node *n = fs_lookup(abs);
+    if (!n || n->dir) return -1;
+    if (off > n->size) {                        /* a hole: fill with zeros */
+        size_t gap = off - n->size;
+        char *z = kcalloc(gap + 1);
+        if (!z) return -1;
+        int r = fs_append(abs, z, gap);
+        kfree(z);
+        if (r) return -1;
+    }
+    size_t inside = n->size - off;              /* bytes that overwrite existing content */
+    if (inside > len) inside = len;
+    memcpy(n->data + off, data, inside);
+    if (len > inside) return fs_append(abs, (const char *)data + inside, len - inside);
+    return 0;
+}
+int fs_rename(const char *from, const char *to) {
+    fs_node *n = fs_lookup(from);
+    if (!n) return -1;
+    if (n == &nodes[0]) return -4;
+    if (!strcmp(from, to)) return 0;
+    size_t fl = strlen(from);
+    if (!strncmp(to, from, fl) && to[fl] == '/') return -4;
+    char par[FS_PATH];
+    fs_parent(to, par);
+    fs_node *pn = fs_lookup(par);
+    if (!pn || !pn->dir) return -1;
+    fs_node *t = fs_lookup(to);
+    if (t) {
+        if (n->dir && !t->dir) return -2;
+        if (!n->dir && t->dir) return -2;
+        if (fs_remove(to) == -2) return -3;
+    }
+    size_t tl = strlen(to);
+    for (int i = 0; i < FS_MAX; i++) {
+        if (!nodes[i].used) continue;
+        char *p = nodes[i].path;
+        if (!strcmp(p, from)) kstrlcpy(p, to, FS_PATH);
+        else if (n->dir && !strncmp(p, from, fl) && p[fl] == '/') {
+            char tmp[FS_PATH];
+            if (tl + strlen(p + fl) >= FS_PATH) continue;
+            ksnprintf(tmp, sizeof tmp, "%s%s", to, p + fl);
+            kstrlcpy(p, tmp, FS_PATH);
+        }
+    }
     return 0;
 }
 static int is_child(const char *dir, const char *path) {

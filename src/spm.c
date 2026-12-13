@@ -10,7 +10,7 @@
 #define PORTS "/usr/ports"
 #define DB    "/var/spm"
 #define MAXPKG 64
-#define SPM_SLOPC_VERSION "0.3"
+#define SPM_SLOPC_VERSION "0.4"
 
 typedef struct {
     char name[32], version[16], type[8], desc[96], depends[128], sources[128], author[48];

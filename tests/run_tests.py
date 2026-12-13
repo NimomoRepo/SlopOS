@@ -157,7 +157,8 @@ def main():
         expect("rot13 Hello, Slop!", "Uryyb, Fybc!")
         expect("fortune", nowant=("error",))
         expect("slopgen 3", "We must")
-        expect("wc /etc/motd", "6 lines", "263 chars")
+        motd = open(os.path.join(os.path.dirname(__file__), "..", "rootfs", "etc", "motd")).read()
+        expect("wc /etc/motd", f"{motd.count(chr(10))} lines", f"{len(motd)} chars")
         expect("todo", "nothing to do")
         expect("todo add buy more slop", "added: buy more slop")
         expect("todo add ship it")
@@ -244,6 +245,57 @@ def main():
         expect("myapp", "Hello from my own package!")
         s.cmd("write /home/ports/myapp/main.slop use libnope")
         expect("spm build /home/ports/myapp", "library 'libnope' is not installed")
+
+        print("linux (BusyBox, static i386)")
+        expect("uname -a", "Linux slopbox 6.6.6-slop", "i686")
+        expect("linux cat /proc/version", "SlopOS " + VERSION)
+        expect("echo slop | tr a-z A-Z", "SLOP")
+        expect("sh -c 'for i in 1 2 3; do echo n$i; done'", "n1", "n2", "n3")
+        expect("seq 10 | awk '{s+=$1} END {print s}'", "55")
+        expect("echo $((6*7)) $(uname -m)", "42 i686")
+        expect("echo made-by-linux > /tmp/l.txt", nowant=("error", "not found"))
+        expect("cat /tmp/l.txt", "made-by-linux")                       # slopsh reads what Linux wrote
+        s.cmd("write /tmp/s.txt made-by-slopsh")
+        expect("wc -c < /tmp/s.txt", "15")                              # and the other way round
+        expect("ls -la /home", "examples", "drwxr-xr-x")
+        expect("find /home/examples -name 'f*' | sort | head -1", "/home/examples/fib.slop")
+        expect("cd /tmp && tar czf e.tgz /home/examples && tar tzf e.tgz | wc -l", "4")
+        import hashlib
+        host = open(os.path.join(os.path.dirname(__file__), "..", "rootfs", "etc", "hostname"), "rb").read()
+        expect("sha256sum /etc/hostname", hashlib.sha256(host).hexdigest())
+        expect("sh -c 'false || echo or-ok; true && echo and-ok'", "or-ok", "and-ok")
+        expect("unam\t -s", "Linux")                                   # tab-completes applets
+        expect("grep -c root /etc/passwd", "1")
+        s.buf = ""; s.send("vi /tmp/v.txt\r"); time.sleep(2)
+        s.send("ihello vi\x1b"); time.sleep(0.5); s.send(":wq\r")
+        check("vi: edits and saves a file", s.wait_for(PROMPT, 15), s.buf[-300:])
+        expect("cat /tmp/v.txt", "hello vi")
+        s.buf = ""; s.send("sleep 100\r"); time.sleep(2); s.send("\x03")
+        check("Ctrl-C stops a Linux program", s.wait_for(PROMPT, 10), s.buf[-300:])
+        # a hand-made 89-byte ELF that reads address 0x10: the kernel must survive it
+        elf = (b"\x7fELF\x01\x01\x01" + b"\0" * 9 + bytes([2, 0, 3, 0, 1, 0, 0, 0, 0x54, 0x80, 0x04, 0x08, 52, 0, 0, 0]) + b"\0" * 8
+               + bytes([52, 0, 32, 0, 1, 0, 0, 0, 0, 0, 0, 0]) + bytes([1, 0, 0, 0, 0, 0, 0, 0, 0, 0x80, 0x04, 0x08, 0, 0x80, 0x04, 0x08,
+               89, 0, 0, 0, 89, 0, 0, 0, 5, 0, 0, 0, 0, 0x10, 0, 0]) + bytes([0xA1, 0x10, 0, 0, 0]))
+        assert len(elf) == 89
+        s.cmd("rm /tmp/crash")
+        for i in range(0, len(elf), 16):
+            s.cmd("printf '" + "".join(f"\\{b:03o}" for b in elf[i:i + 16]) + "' >> /tmp/crash")
+        expect("wc -c < /tmp/crash", "89")
+        expect("/tmp/crash", "Segmentation fault")
+        expect("echo still alive", "still alive")
+        expect("uname", "Linux")
+        expect("sh -c 'sleep 1 & echo started; wait; echo waited'", "started", "waited")    # SIGCHLD + sigsuspend
+        expect("sh -c 'trap \"echo trapped\" INT; kill -INT $$; echo after'", "trapped", "after")
+        expect("yes slop | head -2 | wc -l", "2")                                          # backpressure + SIGPIPE
+        expect("sh -c '(exit 4); echo rc=$?'", "rc=4")
+        expect("sh -c 'kill -9 $$; echo nope'", "Killed", nowant=("nope",))
+        s.buf = ""; s.send("sh\r"); s.wait_for(r"# $", 10); s.send("sleep 20\r"); time.sleep(1.5); s.send("\x03")
+        check("Ctrl-C in sh kills the job, not the shell", s.wait_for(r"\^C[\s\S]*# $", 10), s.buf[-200:])
+        s.buf = ""; s.send("exit\r")
+        check("exit leaves sh", s.wait_for(PROMPT, 10), s.buf[-200:])
+        s.buf = ""; s.send("sh -c 'while :; do :; done'\r"); time.sleep(1.5); s.send("\x03")
+        check("Ctrl-C stops a busy loop (timer interrupt)", s.wait_for(PROMPT, 10), s.buf[-200:])
+        expect("sh -c 'while :; do :; done & sleep 1; echo slept; kill $!; wait; echo killed'", "slept", "killed")   # preemption
 
         print("memory")
         before = re.search(r"heap:\s+(\d+)", s.cmd("mem"))

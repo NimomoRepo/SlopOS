@@ -40,3 +40,4 @@ int ksnprintf(char *buf, size_t n, const char *fmt, ...);
 
 /* lowest safe stack address; set from boot.asm symbol */
 int stack_low(void);
+extern uintptr_t kstack_base;

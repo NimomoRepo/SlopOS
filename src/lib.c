@@ -196,9 +196,11 @@ int ksnprintf(char *buf, size_t n, const char *fmt, ...) {
 }
 
 extern char stack_bottom[];
+uintptr_t kstack_base;                          /* bottom of the kernel stack in use (0 = the boot stack) */
 int stack_low(void) {
     char probe;
-    return (uintptr_t)&probe < (uintptr_t)stack_bottom + 64 * 1024;
+    uintptr_t base = kstack_base ? kstack_base : (uintptr_t)stack_bottom;
+    return (uintptr_t)&probe < base + 64 * 1024;
 }
 
 /* ---------- a little float maths (x87) for the desktop ---------- */

@@ -15,7 +15,7 @@
     say("downloading slop…");
     emulator = new V86({
       wasm_path: "v86/v86.wasm",
-      memory_size: 64 * 1024 * 1024,
+      memory_size: 128 * 1024 * 1024,
       vga_memory_size: 8 * 1024 * 1024,   // SlopDE runs at 1024x768x32
       screen_container: screen,
       bios: { url: "v86/seabios.bin" },

@@ -127,17 +127,182 @@ void console_set_color(uint8_t c) { color = c ? c : 0x07; }
 uint8_t console_get_color(void) { return color; }
 void console_init(void) { serial_init(); console_set_mode(CON_VGA, 80, 25); }
 
+/* ---------- ANSI/VT100 escape sequences (what Linux programs speak) ---------- */
+static int ansi_st, ansi_par[16], ansi_np;
+static char ansi_priv;
+static int sav_x, sav_y;
+static int ansi_rev;
+static uint16_t *alt_cells;
+static int alt_x, alt_y;
+static const uint8_t ansi2vga[8] = { 0, 4, 2, 6, 1, 5, 3, 7 };
+static void mark_all(void) {
+    if (mode == CON_VGA) for (int i = 0; i < 80 * 25 && i < con_w * con_h; i++) vga[i] = con_cells[i];
+    else { for (int y = 0; y < con_h; y++) dirty_rows[y] = 1; any_dirty = 1; }
+}
+static void erase(int from, int to) {          /* cell indexes, inclusive-exclusive */
+    for (int i = from; i < to; i++) set_cell(i % con_w, i / con_w, (uint16_t)(color << 8 | ' '));
+}
+static void scroll_rows(int top, int bot, int n) {   /* n > 0: up, n < 0: down, within rows [top, bot] */
+    int h = bot - top + 1;
+    if (n > h) n = h;
+    if (n < -h) n = -h;
+    if (n > 0) {
+        memmove(con_cells + top * con_w, con_cells + (top + n) * con_w, (size_t)con_w * (h - n) * 2);
+        for (int i = (bot - n + 1) * con_w; i < (bot + 1) * con_w; i++) con_cells[i] = (uint16_t)(color << 8 | ' ');
+    } else if (n < 0) {
+        n = -n;
+        memmove(con_cells + (top + n) * con_w, con_cells + top * con_w, (size_t)con_w * (h - n) * 2);
+        for (int i = top * con_w; i < (top + n) * con_w; i++) con_cells[i] = (uint16_t)(color << 8 | ' ');
+    }
+    mark_all();
+}
+static void sgr(int n) {
+    int fg = color & 15, bg = (color >> 4) & 15;
+    if (ansi_rev) { int t = fg; fg = bg; bg = t; }
+    if (n == 0) { fg = 7; bg = 0; ansi_rev = 0; }
+    else if (n == 1) fg |= 8;
+    else if (n == 2 || n == 22) fg &= 7;
+    else if (n == 7) ansi_rev = 1;
+    else if (n == 27) ansi_rev = 0;
+    else if (n >= 30 && n <= 37) fg = (fg & 8) | ansi2vga[n - 30];
+    else if (n == 39) fg = (fg & 8) | 7;
+    else if (n >= 40 && n <= 47) bg = ansi2vga[n - 40];
+    else if (n == 49) bg = 0;
+    else if (n >= 90 && n <= 97) fg = 8 | ansi2vga[n - 90];
+    else if (n >= 100 && n <= 107) bg = 8 | ansi2vga[n - 100];
+    if (ansi_rev) { int t = fg; fg = bg; bg = t; }
+    color = (uint8_t)(bg << 4 | fg);
+    if (!color) color = 0x07;
+}
+static void ansi_csi(char f) {
+    int p0 = ansi_np ? ansi_par[0] : 0, p1 = ansi_np > 1 ? ansi_par[1] : 0;
+    int n1 = p0 ? p0 : 1;
+    if (ansi_priv == '?') {
+        if ((f == 'h' || f == 'l') && (p0 == 1049 || p0 == 47 || p0 == 1047)) {
+            if (f == 'h' && !alt_cells) {
+                alt_cells = kmalloc(sizeof con_cells);
+                if (alt_cells) { memcpy(alt_cells, con_cells, sizeof con_cells); alt_x = con_cx; alt_y = con_cy; erase(0, con_w * con_h); }
+            } else if (f == 'l' && alt_cells) {
+                memcpy(con_cells, alt_cells, sizeof con_cells);
+                kfree(alt_cells); alt_cells = 0;
+                con_cx = alt_x; con_cy = alt_y;
+                mark_all();
+            }
+        }
+        return;                                 /* cursor visibility & friends: ignored */
+    }
+    if (ansi_priv) return;
+    int cell = con_cy * con_w + con_cx;
+    switch (f) {
+    case 'H': case 'f': con_cy = (p0 ? p0 : 1) - 1; con_cx = (p1 ? p1 : 1) - 1; break;
+    case 'A': con_cy -= n1; break;
+    case 'B': case 'e': con_cy += n1; break;
+    case 'C': case 'a': con_cx += n1; break;
+    case 'D': con_cx -= n1; break;
+    case 'E': con_cy += n1; con_cx = 0; break;
+    case 'F': con_cy -= n1; con_cx = 0; break;
+    case 'G': case '`': con_cx = n1 - 1; break;
+    case 'd': con_cy = n1 - 1; break;
+    case 'J':
+        if (p0 == 0) erase(cell, con_w * con_h);
+        else if (p0 == 1) erase(0, cell + 1);
+        else erase(0, con_w * con_h);
+        break;
+    case 'K':
+        if (p0 == 0) erase(cell, (con_cy + 1) * con_w);
+        else if (p0 == 1) erase(con_cy * con_w, cell + 1);
+        else erase(con_cy * con_w, (con_cy + 1) * con_w);
+        break;
+    case 'L': scroll_rows(con_cy, con_h - 1, -n1); break;
+    case 'M': scroll_rows(con_cy, con_h - 1, n1); break;
+    case 'S': scroll_rows(0, con_h - 1, n1); break;
+    case 'T': scroll_rows(0, con_h - 1, -n1); break;
+    case 'P': case '@': {
+        uint16_t *row = con_cells + con_cy * con_w;
+        int k = n1 > con_w - con_cx ? con_w - con_cx : n1;
+        if (f == 'P') { memmove(row + con_cx, row + con_cx + k, (size_t)(con_w - con_cx - k) * 2); for (int x = con_w - k; x < con_w; x++) row[x] = (uint16_t)(color << 8 | ' '); }
+        else { memmove(row + con_cx + k, row + con_cx, (size_t)(con_w - con_cx - k) * 2); for (int x = con_cx; x < con_cx + k; x++) row[x] = (uint16_t)(color << 8 | ' '); }
+        mark_all();
+        break;
+    }
+    case 'X': erase(cell, cell + (n1 < con_w - con_cx ? n1 : con_w - con_cx)); break;
+    case 'm':
+        if (!ansi_np) sgr(0);
+        for (int i = 0; i < ansi_np; i++) {
+            if ((ansi_par[i] == 38 || ansi_par[i] == 48) && i + 2 < ansi_np && ansi_par[i + 1] == 5) {
+                int c = ansi_par[i + 2];
+                if (c < 16) sgr((ansi_par[i] == 38 ? (c < 8 ? 30 : 82) : (c < 8 ? 40 : 92)) + c);
+                i += 2;
+            } else if ((ansi_par[i] == 38 || ansi_par[i] == 48) && i + 1 < ansi_np && ansi_par[i + 1] == 2) i += 4;
+            else sgr(ansi_par[i]);
+        }
+        break;
+    case 's': sav_x = con_cx; sav_y = con_cy; break;
+    case 'u': con_cx = sav_x; con_cy = sav_y; break;
+    case 'n':
+        if (p0 == 6) {
+            char b[24];
+            ksnprintf(b, sizeof b, "\x1b[%d;%dR", con_cy + 1, con_cx + 1);
+            for (char *q = b; *q; q++) console_push((uint8_t)*q);
+        }
+        break;
+    }
+    if (con_cx < 0) con_cx = 0;
+    if (con_cx >= con_w) con_cx = con_w - 1;
+    if (con_cy < 0) con_cy = 0;
+    if (con_cy >= con_h) con_cy = con_h - 1;
+}
+/* returns 1 if c was part of an escape sequence */
+static int ansi_feed(char c) {
+    if (!ansi_st) {
+        if (c != 27) return 0;
+        ansi_st = 1;
+        return 1;
+    }
+    if (ansi_st == 1) {
+        if (c == '[') { ansi_st = 2; ansi_np = 0; ansi_priv = 0; memset(ansi_par, 0, sizeof ansi_par); return 1; }
+        if (c == '(' || c == ')' || c == '#') { ansi_st = 3; return 1; }
+        if (c == ']') { ansi_st = 4; return 1; }
+        ansi_st = 0;
+        if (c == '7') { sav_x = con_cx; sav_y = con_cy; }
+        else if (c == '8') { con_cx = sav_x; con_cy = sav_y; }
+        else if (c == 'M') { if (con_cy == 0) scroll_rows(0, con_h - 1, -1); else con_cy--; }
+        else if (c == 'D') { if (con_cy == con_h - 1) scroll_rows(0, con_h - 1, 1); else con_cy++; }
+        else if (c == 'E') { con_cx = 0; if (con_cy == con_h - 1) scroll_rows(0, con_h - 1, 1); else con_cy++; }
+        else if (c == 'c') { color = 0x07; console_clear(); }
+        return 1;
+    }
+    if (ansi_st == 3) { ansi_st = 0; return 1; }
+    if (ansi_st == 4) { if (c == 7 || c == 27) ansi_st = c == 27 ? 1 : 0; return 1; }   /* OSC: title etc., ignored */
+    /* CSI */
+    if (c >= '0' && c <= '9') { if (!ansi_np) ansi_np = 1; ansi_par[ansi_np - 1] = ansi_par[ansi_np - 1] * 10 + (c - '0'); return 1; }
+    if (c == ';') { if (!ansi_np) ansi_np = 1; if (ansi_np < 16) ansi_np++; return 1; }
+    if (c == '?' || c == '>' || c == '=' || c == '!') { ansi_priv = c; return 1; }
+    if (c >= 0x40 && c <= 0x7e) { ansi_st = 0; ansi_csi(c); return 1; }
+    return 1;                                   /* intermediate bytes: keep going */
+}
+
 void kputc(char c) {
     if (mode == CON_FB) dirty_rows[con_cy] = 1;
+    if (ansi_st || c == 27) {
+        serial_putc(c);
+        ansi_feed(c);
+        if (mode == CON_FB) dirty_rows[con_cy] = 1;
+        cursor_moved();
+        touch();
+        return;
+    }
     if (c == '\n') { serial_putc('\r'); serial_putc('\n'); con_cx = 0; con_cy++; }
-    else if (c == '\r') { con_cx = 0; }
+    else if (c == '\r') { con_cx = 0; serial_putc('\r'); }
     else if (c == '\b') {                       /* non-destructive: move left */
         if (con_cx) con_cx--;
         else if (con_cy) { con_cy--; con_cx = con_w - 1; }
         serial_putc('\b');
     } else if (c == '\t') {
-        do kputc(' '); while (con_cx % 4);
+        do kputc(' '); while (con_cx % 8 && con_cx);
         return;
+    } else if ((uint8_t)c < 32 || c == 127) {
+        return;                                 /* bell and other control bytes: not drawn */
     } else {
         serial_putc(c);
         set_cell(con_cx, con_cy, (uint16_t)(color << 8 | (uint8_t)c));

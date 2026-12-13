@@ -4,3 +4,4 @@ Welcome to SlopOS. Everything here was made from scratch, slop included.
   spm list              ports you can build from source
   spm install slopsay   build and install your first package
   slopfetch             show off
+  sh                    a real Linux shell (BusyBox), with pipes and all

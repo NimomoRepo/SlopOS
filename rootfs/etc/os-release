@@ -1,0 +1,8 @@
+NAME="SlopOS"
+VERSION="0.4 (Maximum Slop)"
+ID=slopos
+ID_LIKE=linux
+PRETTY_NAME="SlopOS v0.4 (Maximum Slop)"
+VERSION_ID="0.4"
+HOME_URL="https://nimomorepo.github.io/SlopOS/"
+BUG_REPORT_URL="https://github.com/NimomoRepo/SlopOS/issues"

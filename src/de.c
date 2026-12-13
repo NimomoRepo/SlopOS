@@ -87,7 +87,7 @@ static void make_wallpaper(void) {
         }
     }
     g_text(&g, &font_ui_big, scr_w - 150, scr_h - TASKBAR_H - 38, "SlopOS", 0x2f7f2a);
-    g_text(&g, &font_ui_bold, scr_w - 82, scr_h - TASKBAR_H - 33, "v0.3", 0x2f7f2a);
+    g_text(&g, &font_ui_bold, scr_w - 82, scr_h - TASKBAR_H - 33, SLOPOS_VERSION, 0x2f7f2a);
 }
 
 /* ---------- windows ---------- */
@@ -301,21 +301,22 @@ static void open_desk(int i) {
 
 /* ---------- start menu ---------- */
 #define MENU_W 420
-#define MENU_H 452
+#define MENU_H 504
 static const struct { const char *name, *desc; int icon; } menu_left[] = {
     { "Terminal", "slopsh, the shell", IC_TERM }, { "My Slop", "browse your files", IC_FILES },
     { "Slop Store", "packages, from source", IC_STORE }, { "SlopPad", "edit text and code", IC_PAD },
     { "SlopPaint", "make some art", IC_PAINT }, { "Slopsweeper", "a classic, slopped", IC_MINES },
+    { "Linux Shell", "BusyBox sh, real Linux", IC_TERM },
 };
 static const struct { const char *name; int icon; } menu_right[] = {
     { "Home", IC_FOLDER }, { "Ports tree", IC_PKG }, { "Programs", IC_FOLDER }, { "SlopScript Guide", IC_DOC }, { "About SlopOS", IC_ABOUT },
 };
 static int menu_y(void) { return scr_h - TASKBAR_H - MENU_H; }
-static int menu_hit(int px, int py) {   /* 0-5 left, 10-14 right, 20 log off, 21 turn off, -1 none, -2 inside */
+static int menu_hit(int px, int py) {   /* 0-6 left, 10-14 right, 20 log off, 21 turn off, -1 none, -2 inside */
     int y0 = menu_y();
     if (!in_rect(px, py, 0, y0, MENU_W, MENU_H)) return -1;
     int ly = py - y0 - 64;
-    if (px < 236 && ly >= 6 && ly < 6 + 6 * 52) return (ly - 6) / 52;
+    if (px < 236 && ly >= 6 && ly < 6 + 7 * 52) return (ly - 6) / 52;
     if (px >= 236 && ly >= 10 && ly < 10 + 5 * 40) return 10 + (ly - 10) / 40;
     if (py >= y0 + MENU_H - 50) {
         if (in_rect(px, py, MENU_W - 250, y0 + MENU_H - 44, 112, 34)) return 20;
@@ -333,6 +334,7 @@ static void menu_action(int h) {
     case 3: app_pad(0); break;
     case 4: app_paint(); break;
     case 5: app_mines(); break;
+    case 6: term_inject("sh"); break;
     case 10: app_files("/home"); break;
     case 11: app_files("/usr/ports"); break;
     case 12: app_files("/bin"); break;
@@ -357,7 +359,7 @@ static void draw_menu(const gctx *g) {
     g_fill(g, 236, y0 + 64, MENU_W - 238, MENU_H - 64 - 52, 0xdbe9fb);
     g_fill(g, 236, y0 + 64, 1, MENU_H - 64 - 52, 0xb7cdea);
     int h = menu_hit(mx, my);
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
         int iy = y0 + 64 + 6 + i * 52;
         if (h == i) g_rrect(g, 6, iy, 226, 50, 6, 0x2f7ff5);
         draw_icon(g, menu_left[i].icon, 14, iy + 9, 32);

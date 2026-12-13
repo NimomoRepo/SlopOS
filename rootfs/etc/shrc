@@ -1,0 +1,7 @@
+# read by every interactive sh on SlopOS (via $ENV)
+alias ll='ls -l'
+alias la='ls -la'
+alias l='ls -CF'
+alias slopfetch='echo "slopfetch lives in slopsh. type exit to go back."'
+alias please='sudo'
+sudo() { echo "you're already root. this is SlopOS. there are no rules."; "$@"; }

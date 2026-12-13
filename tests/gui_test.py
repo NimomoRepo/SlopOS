@@ -143,7 +143,7 @@ try:
     scr = v.screen()
     check("start menu opens", v.pixel(scr, 120, 380) != v.pixel(scr, 120, 20))
     v.save("startmenu")
-    v.click(120, 369 + 2 * 52)
+    v.click(120, 317 + 2 * 52)   # menu top = 768 - 40 (taskbar) - 504; items start 70px down, 52px apart
     time.sleep(1.2)
     v.save("store")
     v.click(417, 266)

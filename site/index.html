@@ -10,8 +10,8 @@
 </head>
 <body>
 <div class="marquee" aria-hidden="true"><div class="marquee-track">
-  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A DESKTOP ★ NOW WITH A PACKAGE MANAGER ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
-  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A DESKTOP ★ NOW WITH A PACKAGE MANAGER ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A DESKTOP ★ NOW WITH A PACKAGE MANAGER ★ RUNS REAL LINUX BINARIES ★ PREEMPTIVE SLOP ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A DESKTOP ★ NOW WITH A PACKAGE MANAGER ★ RUNS REAL LINUX BINARIES ★ PREEMPTIVE SLOP ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
 </div></div>
 
 <header class="hero">
@@ -29,6 +29,7 @@
   <p class="lede">A from-scratch x86 OS with its <strong>own kernel</strong>, <strong>own desktop</strong>, <strong>own shell</strong>, <strong>own filesystem</strong>,
      <strong>own programming language</strong> and <strong>own source-based package manager</strong>.
      It's slop, but it's <em>our</em> slop.</p>
+  <p class="lede"><strong>New in v0.4:</strong> it runs real, unmodified Linux programs. Type <code>sh</code> and you're in BusyBox, on our kernel.</p>
   <div class="cta">
     <a class="btn btn-big" href="slopos.iso" download>⬇ Download slopos.iso <small>{{ISO_SIZE}} · {{VERSION}}</small></a>
     <a class="btn btn-alt" href="#demo">▶ Boot it in your browser</a>
@@ -61,6 +62,9 @@
       <button data-cmd="snake">snake</button>
       <button data-cmd="spm install slopsay">spm install slopsay</button>
       <button data-cmd="slopsay hello from the browser">slopsay</button>
+      <button data-cmd="uname -a">uname -a</button>
+      <button data-cmd="seq 1 100 | awk '{s+=$1} END {print &quot;sum:&quot;, s}'">seq | awk</button>
+      <button data-cmd="ls -la /etc | head -8">ls -la | head</button>
       <button data-cmd="help">help</button>
     </div>
   </div>
@@ -90,14 +94,15 @@
 
 <section class="panel">
   <h2><span class="num">03</span> Everything is ours</h2>
-  <p>No Linux. No libc. No borrowed slop. Every layer was written for SlopOS.</p>
+  <p>No Linux kernel. No libc. Every layer was written for SlopOS. (The Linux <em>programs</em> are borrowed; the kernel that runs them is ours.)</p>
   <div class="grid">
     <article class="card"><h3>slopkernel</h3><p>32-bit protected-mode Multiboot kernel. A 1024x768 32-bit framebuffer with double buffering, VGA text fallback mirrored to serial, PS/2 keyboard and wheel mouse, a CMOS clock, a TSC clock calibrated against the PIT, and a first-fit heap.</p></article>
+    <article class="card hot"><h3>slop-linux</h3><p>Our kernel speaks Linux. Paging with an address space per process, ring 3, a 100 Hz timer with preemption, an ELF loader and ~150 Linux syscalls: <code>fork</code>, <code>execve</code>, pipes, <code>mmap</code>, <code>poll</code>, real signals, TLS, termios, <code>/proc</code> and <code>/dev</code>. Static i386 Linux binaries run unmodified. BusyBox ships in the box: <code>sh vi awk grep sed tar gzip find top</code> and 390 friends.</p></article>
     <article class="card"><h3>SlopFS</h3><p>An in-RAM filesystem unpacked from a tar initrd at boot. Directories, files, and total amnesia on reboot. Very zen.</p></article>
     <article class="card"><h3>slopsh</h3><p>The shell: <code>ls cd cat edit rm mkdir write date</code>, tab completion, arrow-key history and line editing, Ctrl-C, an editor in the proud tradition of <code>ed</code>, and <code>slopfetch</code>.</p></article>
     <article class="card"><h3>SlopScript</h3><p>Our own language: ints, strings, functions, recursion, loops, a linker for libraries, and a copying garbage collector. Every program on the system is written in it.</p></article>
     <article class="card hot"><h3>spm</h3><p>The Slop Package Manager. Source-based: it resolves dependencies, then configures, compiles, links, checks, optimizes, strips and installs every package from its port, Gentoo-style, with all the scrolling text that implies.</p></article>
-    <article class="card"><h3>slopsite</h3><p>This page. Built by CI straight from the repo: the ports table, the ISO and its checksum are all generated, and every build boots the ISO, passes ~100 shell tests, and has a robot click around SlopDE before it ships.</p></article>
+    <article class="card"><h3>slopsite</h3><p>This page. Built by CI straight from the repo: the ports table, the ISO and its checksum are all generated, and every build boots the ISO, passes ~130 shell and Linux tests, and has a robot click around SlopDE before it ships.</p></article>
   </div>
 </section>
 
@@ -191,6 +196,7 @@ cd SlopOS && make iso && make test</pre>
   <details><summary>Is this a real operating system?</summary><p>Yes. It boots on bare metal (well, BIOS), manages memory, drives the screen and keyboard, has a filesystem, runs programs written in its own language and installs packages built from source. It does not, however, have a web browser, which is why you're reading this on yours.</p></details>
   <details><summary>Why is it called SlopOS?</summary><p>Because the internet is full of slop and we decided to make ours on purpose, with care, and tests.</p></details>
   <details><summary>Wait, it has a desktop?</summary><p>Yes: SlopDE, a window manager, a start menu and six apps, all drawn pixel by pixel by our own code. The fonts are Inter and Spleen, baked into the kernel at build time. If your machine has no framebuffer it falls back to the classic text console.</p></details>
+  <details><summary>Wait, it runs Linux programs?</summary><p>Yes, as of v0.4. The kernel implements the Linux i386 system call interface (<code>int 0x80</code>), so a static Linux binary can't tell the difference: it gets its own address space, a stack with <code>argv</code>, <code>envp</code> and an aux vector, and around 150 syscalls. <code>uname</code> says <code>Linux slopbox 6.6.6-slop</code>. Dynamically linked binaries are politely refused for now.</p></details>
   <details><summary>Does my stuff survive a reboot?</summary><p>No. SlopFS lives in RAM. Think of it as an OS that respects your privacy by forgetting everything.</p></details>
   <details><summary>Can I add a package?</summary><p>Yes. A port is a folder with a <code>SLOPBUILD</code> file and some <code>.slop</code> sources. Add it under <code>ports/</code> and open a pull request; CI builds it into the next ISO.</p></details>
   <details><summary>"NO MISTAKE"?</summary><p>Every push boots the ISO in QEMU and drives it through ~100 checks: the shell, tab completion, the editor, every port building from source, the games, error handling, Ctrl-C, garbage collection and memory leaks. Then a robot moves the mouse around SlopDE, opens the Slop Store and installs a package. If anything fails, nothing ships.</p></details>

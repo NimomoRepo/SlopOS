@@ -10,9 +10,11 @@ KERNEL  := $(BUILD)/slopos.elf
 INITRD  := $(BUILD)/initrd.tar
 ISO     := $(BUILD)/slopos.iso
 SRCS    := $(wildcard src/*.c)
-OBJS    := $(BUILD)/boot.o $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
+OBJS    := $(BUILD)/boot.o $(BUILD)/isr.o $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 ROOTFS  := $(shell find rootfs ports -type f 2>/dev/null)
 QEMU    := qemu-system-i386 -m 128
+# real Linux programs: a static i386 BusyBox, built from source (make NO_BUSYBOX=1 to skip)
+BUSYBOX := $(if $(NO_BUSYBOX),,$(BUILD)/linux/busybox)
 
 .PHONY: all iso run run-serial run-iso test clean site serve
 
@@ -26,17 +28,24 @@ $(BUILD):
 $(BUILD)/boot.o: src/boot.asm | $(BUILD)
 	$(AS) -f elf32 $< -o $@
 
+$(BUILD)/isr.o: src/isr.asm | $(BUILD)
+	$(AS) -f elf32 $< -o $@
+
+$(BUILD)/linux/busybox: scripts/build-busybox.sh scripts/busybox.config-fragment
+	scripts/build-busybox.sh $(BUILD)/linux
+
 $(BUILD)/%.o: src/%.c $(wildcard src/*.h) | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(KERNEL): $(OBJS) src/linker.ld
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
 
-# The initrd is a plain ustar archive: rootfs/ plus the ports tree.
-$(INITRD): $(ROOTFS) | $(BUILD)
+# The initrd is a plain ustar archive: rootfs/ plus the ports tree (plus BusyBox).
+$(INITRD): $(ROOTFS) $(BUSYBOX) | $(BUILD)
 	rm -rf $(BUILD)/root && mkdir -p $(BUILD)/root/usr/ports
 	cp -r rootfs/. $(BUILD)/root/
 	cp -r ports/. $(BUILD)/root/usr/ports/
+	$(if $(BUSYBOX),mkdir -p $(BUILD)/root/bin $(BUILD)/root/usr/share/busybox && cp $(BUSYBOX) $(BUILD)/root/bin/busybox && $(BUSYBOX) --list > $(BUILD)/root/usr/share/busybox/applets)
 	tar --format=ustar --owner=0 --group=0 --sort=name --mtime=@0 -cf $@ -C $(BUILD)/root .
 
 $(ISO): $(KERNEL) $(INITRD) grub.cfg
