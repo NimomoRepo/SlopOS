@@ -481,7 +481,15 @@ static val builtin(tok *name, val *a, int n) {
              if (a[0].i > 0 && timer_sleep((uint32_t)a[0].i)) error("interrupted (^C)");
              return vint(0);
     case 16: return vint((int32_t)timer_ms());
-    case 17: { int c = console_trygetc(); char ch = (char)c; return c > 0 ? vstrn(&ch, 1) : vstr(""); }
+    case 17: {
+        int c = console_trygetc();
+        if (c == K_UP) return vstr("up");
+        if (c == K_DOWN) return vstr("down");
+        if (c == K_LEFT) return vstr("left");
+        if (c == K_RIGHT) return vstr("right");
+        char ch = (char)c;
+        return c > 0 && c < 0x80 ? vstrn(&ch, 1) : vstr("");
+    }
     case 18: case 19: {
         val v = vstr(tostr(a[0]));
         v = vstrn(v.s, strlen(v.s));

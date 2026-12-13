@@ -61,6 +61,7 @@ with open(os.path.join(out, "index.html"), "w") as f:
     f.write(page)
 for name in ("style.css", "demo.js"):
     shutil.copy(os.path.join(here, name), out)
+shutil.copytree(os.path.join(here, "img"), os.path.join(out, "img"))
 shutil.copy(iso, os.path.join(out, "slopos.iso"))
 with open(os.path.join(out, "slopos.iso.sha256"), "w") as f:
     f.write(f"{sha}  slopos.iso\n")

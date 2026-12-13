@@ -6,6 +6,7 @@ usage: run_tests.py <slopos.iso>          (or --kernel <elf> --initrd <tar>)
 import os, re, select, subprocess, sys, time
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1bc")
+VERSION = re.search(r'SLOPOS_VERSION\s+"([^"]+)"', open(os.path.join(os.path.dirname(__file__), "..", "src", "shell.h")).read()).group(1)
 PROMPT = re.compile(r"slop:[^\n]*> $")
 
 
@@ -94,7 +95,11 @@ def main():
         expect('echo "quoted   spaces"', "quoted   spaces")
         expect("nonsense", "command not found: nonsense")
         expect("slop 3", "Introducing:")
-        expect("slopfetch", "SlopOS v0.2", "Packages: 0")
+        expect("slopfetch", "SlopOS " + VERSION, "Packages: 0")
+        expect("slopfe\t", "OS: SlopOS")                       # tab completion
+        expect("\x1b[A", "OS: SlopOS")                         # up arrow = history
+        expect("echo abc\x1b[D\x1b[DX", "aXbc")                # cursor editing
+        expect("date", str(time.gmtime().tm_year))
         expect("mem", "heap:", "slopfs:")
         expect("uptime", "load average: slop")
         expect("pwd", "/home")
@@ -186,7 +191,7 @@ def main():
 
         s.buf = ""; s.send("snake\r")
         check("snake: draws the board", s.wait_for(r"SNAKE[\s\S]*\$[\s\S]*score: 0", 10), s.buf[-500:])
-        s.send("s"); time.sleep(0.5); s.send("q")
+        s.send("\x1b[B"); time.sleep(0.5); s.send("q")
         check("snake: game over on q", s.wait_for("game over", 10) and s.wait_for(PROMPT, 10), s.buf[-500:])
 
         s.buf = ""; s.send("matrix\r"); time.sleep(1); s.send("x")

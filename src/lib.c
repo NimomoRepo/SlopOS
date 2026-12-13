@@ -1,11 +1,24 @@
 /* SlopOS libk: strings, memory, a first-fit heap, formatting. */
 #include "lib.h"
 
-void *memset(void *d, int c, size_t n) { uint8_t *p = d; while (n--) *p++ = (uint8_t)c; return d; }
-void *memcpy(void *d, const void *s, size_t n) { uint8_t *a = d; const uint8_t *b = s; while (n--) *a++ = *b++; return d; }
+void *memset(void *d, int c, size_t n) {
+    void *r = d;
+    __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory");
+    return r;
+}
+void *memcpy(void *d, const void *s, size_t n) {
+    void *r = d;
+    size_t w = n >> 2, b = n & 3;
+    __asm__ volatile("rep movsl" : "+D"(d), "+S"(s), "+c"(w) :: "memory");
+    __asm__ volatile("rep movsb" : "+D"(d), "+S"(s), "+c"(b) :: "memory");
+    return r;
+}
+void memset32(uint32_t *d, uint32_t v, size_t n) {
+    __asm__ volatile("rep stosl" : "+D"(d), "+c"(n) : "a"(v) : "memory");
+}
 void *memmove(void *d, const void *s, size_t n) {
     uint8_t *a = d; const uint8_t *b = s;
-    if (a < b) while (n--) *a++ = *b++;
+    if (a < b) memcpy(a, b, n);
     else { a += n; b += n; while (n--) *--a = *--b; }
     return d;
 }
@@ -187,3 +200,7 @@ int stack_low(void) {
     char probe;
     return (uintptr_t)&probe < (uintptr_t)stack_bottom + 64 * 1024;
 }
+
+/* ---------- a little float maths (x87) for the desktop ---------- */
+float fsqrt(float x) { if (x <= 0) return 0; __asm__("fsqrt" : "+t"(x)); return x; }
+float fsin(float x) { __asm__("fsin" : "+t"(x)); return x; }

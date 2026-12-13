@@ -58,6 +58,7 @@ run-iso: iso
 
 test: iso
 	python3 tests/run_tests.py $(ISO)
+	python3 tests/gui_test.py $(ISO)
 
 clean:
 	rm -rf $(BUILD)

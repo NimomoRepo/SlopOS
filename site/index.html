@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SlopOS: the operating system nobody asked for</title>
-<meta name="description" content="SlopOS: a hobby x86 operating system with its own kernel, shell, filesystem, language and source-based package manager. Download the ISO or boot it in your browser.">
+<meta name="description" content="SlopOS: a hobby x86 operating system with its own kernel, desktop, shell, filesystem, language and source-based package manager. Download the ISO or boot it in your browser.">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫠</text></svg>">
 </head>
 <body>
 <div class="marquee" aria-hidden="true"><div class="marquee-track">
-  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A PACKAGE MANAGER ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
-  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A PACKAGE MANAGER ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A DESKTOP ★ NOW WITH A PACKAGE MANAGER ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A DESKTOP ★ NOW WITH A PACKAGE MANAGER ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
 </div></div>
 
 <header class="hero">
@@ -26,7 +26,7 @@
                |_|
 </pre>
   <h1>The operating system <em>nobody</em> asked for.</h1>
-  <p class="lede">A from-scratch x86 OS with its <strong>own kernel</strong>, <strong>own shell</strong>, <strong>own filesystem</strong>,
+  <p class="lede">A from-scratch x86 OS with its <strong>own kernel</strong>, <strong>own desktop</strong>, <strong>own shell</strong>, <strong>own filesystem</strong>,
      <strong>own programming language</strong> and <strong>own source-based package manager</strong>.
      It's slop, but it's <em>our</em> slop.</p>
   <div class="cta">
@@ -40,8 +40,8 @@
 <main>
 <section id="demo" class="panel">
   <h2><span class="num">01</span> Try it right now</h2>
-  <p>This is the real ISO, booting in a PC emulated in your browser (<a href="https://github.com/copy/v86">v86</a>). Click the screen to type.
-     Nothing is installed on your computer. It's slop-in-a-box.</p>
+  <p>This is the real ISO, booting in a PC emulated in your browser (<a href="https://github.com/copy/v86">v86</a>), straight into the SlopDE desktop.
+     Click the screen to grab the mouse and keyboard; <kbd>Esc</kbd> lets go. Nothing is installed on your computer. It's slop-in-a-box.</p>
   <div class="demo-shell">
     <div class="demo-bar">
       <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
@@ -50,13 +50,14 @@
     <div id="screen" tabindex="0">
       <div class="screen-text"></div>
       <canvas class="screen-canvas"></canvas>
-      <button id="boot" class="boot-btn">▶ BOOT SLOPOS<small>downloads ~7 MB · runs locally</small></button>
+      <button id="boot" class="boot-btn">▶ BOOT SLOPOS<small>downloads ~{{ISO_SIZE}} · runs locally</small></button>
     </div>
     <div class="demo-keys" id="demo-keys" hidden>
       <span>try:</span>
       <button data-cmd="slopfetch">slopfetch</button>
       <button data-cmd="spm list">spm list</button>
       <button data-cmd="spm install snake">spm install snake</button>
+      <button data-cmd="spm install calc fortune">spm install calc fortune</button>
       <button data-cmd="snake">snake</button>
       <button data-cmd="spm install slopsay">spm install slopsay</button>
       <button data-cmd="slopsay hello from the browser">slopsay</button>
@@ -65,28 +66,58 @@
   </div>
 </section>
 
+<section class="panel" id="slopde">
+  <h2><span class="num">02</span> SlopDE: the desktop</h2>
+  <p>Remember when computers had green hills, a blue taskbar and a big green button? SlopDE does, but with anti-aliased fonts, rounded corners and soft shadows.
+     It's a full window manager written from scratch in C: drag, resize, maximize, minimize, a start menu, a taskbar with a clock, double-click icons, and a mouse wheel.</p>
+  <figure class="shot big"><img src="img/slopde.webp" width="1024" height="768" alt="SlopDE with the terminal, SlopPad, SlopPaint and Slopsweeper open" loading="lazy">
+    <figcaption>Terminal, SlopPad, SlopPaint and Slopsweeper, all at once. Zero mistakes.</figcaption></figure>
+  <div class="grid">
+    <article class="card"><h3>Terminal</h3><p>The full slopsh, in a window. Tab completion, history on the arrow keys, colours and a blinking cursor.</p></article>
+    <article class="card hot"><h3>Slop Store</h3><p>An app store for the ports tree. Click <em>Get</em> and spm compiles it from source in the terminal, with the full wall of build output.</p></article>
+    <article class="card"><h3>My Slop</h3><p>A file manager. Double-click a <code>.slop</code> file to run it, a program to launch it, anything else to open it in SlopPad.</p></article>
+    <article class="card"><h3>SlopPad</h3><p>A code editor with line numbers, syntax colours for SlopScript, auto-indent and <kbd>Ctrl+S</kbd>.</p></article>
+    <article class="card"><h3>SlopPaint</h3><p>16 colours, 3 brushes, right-click to erase. Make slop art.</p></article>
+    <article class="card"><h3>Slopsweeper</h3><p>A classic, slopped. Left click digs, right click flags, the smiley judges you.</p></article>
+  </div>
+  <div class="gallery">
+    <figure class="shot"><img src="img/startmenu.webp" width="1024" height="768" alt="The SlopDE start menu" loading="lazy"><figcaption>The start menu</figcaption></figure>
+    <figure class="shot"><img src="img/store.webp" width="1024" height="768" alt="The Slop Store" loading="lazy"><figcaption>The Slop Store</figcaption></figure>
+    <figure class="shot"><img src="img/spm-build.webp" width="1024" height="768" alt="spm building calc from source in the terminal" loading="lazy"><figcaption>Clicking <em>Get</em> builds from source</figcaption></figure>
+  </div>
+  <p>Prefer a plain console? Pick <em>console only</em> in the boot menu, or type <code>startx</code> to get back to the desktop after logging off.</p>
+</section>
+
 <section class="panel">
-  <h2><span class="num">02</span> Everything is ours</h2>
+  <h2><span class="num">03</span> Everything is ours</h2>
   <p>No Linux. No libc. No borrowed slop. Every layer was written for SlopOS.</p>
   <div class="grid">
-    <article class="card"><h3>slopkernel</h3><p>32-bit protected-mode Multiboot kernel. VGA text console mirrored to serial, PS/2 keyboard, a TSC clock calibrated against the PIT, and a first-fit heap.</p></article>
+    <article class="card"><h3>slopkernel</h3><p>32-bit protected-mode Multiboot kernel. A 1024x768 32-bit framebuffer with double buffering, VGA text fallback mirrored to serial, PS/2 keyboard and wheel mouse, a CMOS clock, a TSC clock calibrated against the PIT, and a first-fit heap.</p></article>
     <article class="card"><h3>SlopFS</h3><p>An in-RAM filesystem unpacked from a tar initrd at boot. Directories, files, and total amnesia on reboot. Very zen.</p></article>
-    <article class="card"><h3>slopsh</h3><p>The shell: <code>ls cd cat edit rm mkdir write</code>, history, Ctrl-C, a line editor in the proud tradition of <code>ed</code>, and <code>slopfetch</code>.</p></article>
+    <article class="card"><h3>slopsh</h3><p>The shell: <code>ls cd cat edit rm mkdir write date</code>, tab completion, arrow-key history and line editing, Ctrl-C, an editor in the proud tradition of <code>ed</code>, and <code>slopfetch</code>.</p></article>
     <article class="card"><h3>SlopScript</h3><p>Our own language: ints, strings, functions, recursion, loops, a linker for libraries, and a copying garbage collector. Every program on the system is written in it.</p></article>
-    <article class="card hot"><h3>spm</h3><p>The Slop Package Manager. Source-based: it resolves dependencies, then compiles, links, checks and installs every package from its port, Gentoo-style but faster, because the ports are tiny.</p></article>
-    <article class="card"><h3>slopsite</h3><p>This page. Built by CI straight from the repo: the ports table, the ISO and its checksum are all generated, and every build boots the ISO and passes ~100 tests before it ships.</p></article>
+    <article class="card hot"><h3>spm</h3><p>The Slop Package Manager. Source-based: it resolves dependencies, then configures, compiles, links, checks, optimizes, strips and installs every package from its port, Gentoo-style, with all the scrolling text that implies.</p></article>
+    <article class="card"><h3>slopsite</h3><p>This page. Built by CI straight from the repo: the ports table, the ISO and its checksum are all generated, and every build boots the ISO, passes ~100 shell tests, and has a robot click around SlopDE before it ships.</p></article>
   </div>
 </section>
 
 <section class="panel">
-  <h2><span class="num">03</span> spm: compile your slop from source</h2>
+  <h2><span class="num">04</span> spm: compile your slop from source</h2>
 <pre class="term"><span class="p">slop:/home&gt;</span> spm install slopsay
 <span class="y">==&gt;</span> <b>Building libslop 1.0 (lib)</b>
-<span class="c">  -&gt;</span> compiling 2 file(s), 106 lines of artisanal SlopScript
-<span class="c">  -&gt;</span> syntax check: ok
+<span class="c">  -&gt;</span> source: /usr/ports/libslop
+checking for a SlopScript compiler... slopc 0.3 (built in)
+checking build system type... i386-slop-slopos
+checking whether the slop is fresh... yes
+  [ 35%] <span class="c">SLOPC</span>    strings.slop -&gt; strings.slop.o        [####........]
+  [ 60%] <span class="c">SLOPC</span>    lists.slop -&gt; lists.slop.o            [#######.....]
+<span class="y">slopc: warning: function looks suspiciously like it works [-Wsuspicious-success]</span>
+  [ 70%] <span class="c">LINK</span>     libslop (+ no libraries)              [########....]
+  [ 85%] <span class="c">CHECK</span>    106 lines, 16 functions, 0 oopsies    [##########..]
+  [ 95%] <span class="c">OPTIMIZE</span> -O3 -fslop -funroll-vibes             [###########.]
+  [100%] <span class="c">STRIP</span>    0 bytes removed: the slop is load-bea [############]
 <span class="c">  -&gt;</span> installed /lib/libslop.slop
-<span class="y">==&gt;</span> <b>Building libascii 1.0 (lib)</b>
-<span class="c">  -&gt;</span> linked against: libslop
+<span class="y">==&gt;</span> <b>Building libascii 1.0 (lib)</b>  <span class="cm">… and so on …</span>
 <span class="y">==&gt;</span> <b>Building slopsay 2.1 (bin)</b>
 <span class="c">  -&gt;</span> installed /bin/slopsay
 <span class="g">spm: 3 package(s) built and installed.</span> run it with: slopsay
@@ -107,12 +138,12 @@
 {{PORTS}}
     </tbody>
   </table></div>
-  <p>Make your own: <code>spm new myapp</code>, <code>edit /home/ports/myapp/main.slop</code>, <code>spm build /home/ports/myapp</code>, <code>myapp</code>.
+  <p>In a hurry? <code>spm -f install …</code> skips the dramatic pauses. Make your own: <code>spm new myapp</code>, <code>edit /home/ports/myapp/main.slop</code>, <code>spm build /home/ports/myapp</code>, <code>myapp</code>.
      To ship it to everyone, open a pull request that adds <code>ports/myapp/</code>.</p>
 </section>
 
 <section class="panel">
-  <h2><span class="num">04</span> SlopScript in 20 seconds</h2>
+  <h2><span class="num">05</span> SlopScript in 20 seconds</h2>
 <pre class="code"><span class="k">use</span> libslop                      <span class="cm"># linked in by spm at build time</span>
 
 <span class="k">func</span> fib(n)
@@ -130,12 +161,12 @@
 </section>
 
 <section class="panel">
-  <h2><span class="num">05</span> Install the slop</h2>
+  <h2><span class="num">06</span> Install the slop</h2>
   <div class="grid two">
     <article class="card">
       <h3>QEMU (recommended)</h3>
 <pre class="term">qemu-system-i386 -m 128 -cdrom slopos.iso</pre>
-      <p>Prefer your terminal? Add <code>-nographic</code> and the shell runs over the serial port. Quit with <code>Ctrl-A X</code>.</p>
+      <p>Boots into SlopDE. Prefer your terminal? Add <code>-nographic</code> and the shell runs over the serial port. Quit with <code>Ctrl-A X</code>.</p>
     </article>
     <article class="card">
       <h3>VirtualBox / VMware</h3>
@@ -156,18 +187,20 @@ cd SlopOS && make iso && make test</pre>
 </section>
 
 <section class="panel faq">
-  <h2><span class="num">06</span> Frequently asked slop</h2>
+  <h2><span class="num">07</span> Frequently asked slop</h2>
   <details><summary>Is this a real operating system?</summary><p>Yes. It boots on bare metal (well, BIOS), manages memory, drives the screen and keyboard, has a filesystem, runs programs written in its own language and installs packages built from source. It does not, however, have a web browser, which is why you're reading this on yours.</p></details>
   <details><summary>Why is it called SlopOS?</summary><p>Because the internet is full of slop and we decided to make ours on purpose, with care, and tests.</p></details>
+  <details><summary>Wait, it has a desktop?</summary><p>Yes: SlopDE, a window manager, a start menu and six apps, all drawn pixel by pixel by our own code. The fonts are Inter and Spleen, baked into the kernel at build time. If your machine has no framebuffer it falls back to the classic text console.</p></details>
   <details><summary>Does my stuff survive a reboot?</summary><p>No. SlopFS lives in RAM. Think of it as an OS that respects your privacy by forgetting everything.</p></details>
   <details><summary>Can I add a package?</summary><p>Yes. A port is a folder with a <code>SLOPBUILD</code> file and some <code>.slop</code> sources. Add it under <code>ports/</code> and open a pull request; CI builds it into the next ISO.</p></details>
-  <details><summary>"NO MISTAKE"?</summary><p>Every push boots the ISO in QEMU and drives it through ~100 checks: the shell, the editor, every port building from source, the games, error handling, Ctrl-C, garbage collection and memory leaks. If anything fails, nothing ships.</p></details>
+  <details><summary>"NO MISTAKE"?</summary><p>Every push boots the ISO in QEMU and drives it through ~100 checks: the shell, tab completion, the editor, every port building from source, the games, error handling, Ctrl-C, garbage collection and memory leaks. Then a robot moves the mouse around SlopDE, opens the Slop Store and installs a package. If anything fails, nothing ships.</p></details>
 </section>
 </main>
 
 <footer>
   <p>SlopOS {{VERSION}} · build <code>{{COMMIT}}</code> · {{DATE}} · GPL-3.0 ·
-     in-browser demo by <a href="https://github.com/copy/v86">v86</a> (BSD-2-Clause) with SeaBIOS (LGPL)</p>
+     in-browser demo by <a href="https://github.com/copy/v86">v86</a> (BSD-2-Clause) with SeaBIOS (LGPL) ·
+     fonts: <a href="https://rsms.me/inter/">Inter</a> &amp; <a href="https://github.com/fcambus/spleen">Spleen</a> (OFL / BSD)</p>
   <p class="tiny">No AI-generated buzzwords were harmed in the making of this website. Several were deployed.</p>
 </footer>
 <script src="v86/libv86.js" defer></script>

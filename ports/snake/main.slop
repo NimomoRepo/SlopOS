@@ -1,4 +1,4 @@
-# snake: eat the $, don't eat yourself. WASD to steer, Q to quit.
+# snake: eat the $, don't eat yourself. arrows or WASD to steer, Q to quit.
 use libslop
 
 let W = 40
@@ -28,7 +28,7 @@ end
 
 clear()
 color(14)
-print "SNAKE   WASD to move, Q to quit"
+print "SNAKE   arrows/WASD to move, Q to quit"
 color(9)
 print "+" + "-" * W + "+"
 for y = 1 to H do print "|" + " " * W + "|" end
@@ -60,10 +60,10 @@ let alive = true
 while alive do
     let k = lower(getkey())
     if k == "q" then break end
-    if k == "w" and dy == 0 then dx = 0 dy = -1
-    elif k == "s" and dy == 0 then dx = 0 dy = 1
-    elif k == "a" and dx == 0 then dx = -1 dy = 0
-    elif k == "d" and dx == 0 then dx = 1 dy = 0
+    if (k == "w" or k == "up") and dy == 0 then dx = 0 dy = -1
+    elif (k == "s" or k == "down") and dy == 0 then dx = 0 dy = 1
+    elif (k == "a" or k == "left") and dx == 0 then dx = -1 dy = 0
+    elif (k == "d" or k == "right") and dx == 0 then dx = 1 dy = 0
     end
 
     let nx = cx(body, 0) + dx

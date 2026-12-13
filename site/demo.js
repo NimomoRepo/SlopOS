@@ -16,7 +16,7 @@
     emulator = new V86({
       wasm_path: "v86/v86.wasm",
       memory_size: 64 * 1024 * 1024,
-      vga_memory_size: 2 * 1024 * 1024,
+      vga_memory_size: 8 * 1024 * 1024,   // SlopDE runs at 1024x768x32
       screen_container: screen,
       bios: { url: "v86/seabios.bin" },
       vga_bios: { url: "v86/vgabios.bin" },
@@ -27,14 +27,27 @@
     emulator.add_listener("download-progress", function (e) {
       if (e.total) say("downloading " + (e.file_name || "slop").split("/").pop() + ": " + Math.round(100 * e.loaded / e.total) + "%");
     });
+    // the kernel mirrors its console to COM1, so watch the serial port to know how far boot got
+    let serial = "", up = false;
+    emulator.add_listener("serial0-output-byte", function (b) {
+      if (up) return;
+      serial = (serial + String.fromCharCode(b)).slice(-200);
+      if (serial.indexOf("SlopDE: desktop is up") >= 0 || serial.indexOf("slop:/") >= 0) {
+        up = true;
+        window.slopBooted = true;
+        say("SlopOS is up. click the screen to grab the mouse (Esc lets go), or press a button below.");
+      }
+    });
     emulator.add_listener("emulator-ready", function () {
-      say("booting… GRUB, then slopkernel. click the screen to type.");
-      const timer = setInterval(function () {
-        if (screen.innerText.indexOf("slop:/") >= 0) { say("SlopOS is running. click the screen and type, or press a button below."); clearInterval(timer); }
-      }, 500);
+      say("booting… GRUB, then slopkernel, then SlopDE.");
       keys.hidden = false;
       screen.focus();
     });
+  });
+
+  // SlopDE wants relative mouse movement: lock the pointer into the canvas on click
+  screen.addEventListener("click", function () {
+    if (emulator && window.slopBooted && !document.pointerLockElement && emulator.lock_mouse) emulator.lock_mouse();
   });
 
   keys.addEventListener("click", function (e) {

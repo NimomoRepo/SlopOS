@@ -5,10 +5,12 @@
 #include "console.h"
 #include "fs.h"
 #include "slopscript.h"
+#include "timer.h"
 
 #define PORTS "/usr/ports"
 #define DB    "/var/spm"
 #define MAXPKG 64
+#define SPM_SLOPC_VERSION "0.3"
 
 typedef struct {
     char name[32], version[16], type[8], desc[96], depends[128], sources[128], author[48];
@@ -114,6 +116,44 @@ static const char *word(const char *s, char *out, size_t n) {
     return s;
 }
 
+/* ---------- the build log: real work, presented with maximum ceremony ---------- */
+static int quiet_delays;
+static void nap(uint32_t ms) { if (!quiet_delays) timer_sleep(ms); }
+static void colored(uint8_t c, const char *s) { uint8_t o = console_get_color(); console_set_color(c); kputs(s); console_set_color(o); }
+static void check_line(const char *what, const char *result) {
+    kprintf("checking %s... ", what);
+    nap(25);
+    colored(0x0A, result);
+    kputc('\n');
+}
+static void progress(int pct, const char *tool, const char *what) {
+    char bar[16];
+    int fill = pct * 12 / 100;
+    for (int i = 0; i < 12; i++) bar[i] = i < fill ? '#' : '.';
+    bar[12] = 0;
+    uint8_t o = console_get_color();
+    console_set_color(0x08); kprintf("  [%3d%%] ", pct);
+    console_set_color(0x0B); kprintf("%-8s", tool);
+    console_set_color(o); kprintf(" %-40.40s", what);
+    console_set_color(0x08); kprintf("  [%s]\n", bar);
+    console_set_color(o);
+    nap(35);
+}
+static const char *noise_warn[] = {
+    "slopc: warning: this code is too clean, adding slop [-Wnot-enough-slop]",
+    "slopc: note: vibes are immaculate, skipping vibe check",
+    "slopc: warning: function looks suspiciously like it works [-Wsuspicious-success]",
+    "slopc: note: inlined 3 buzzwords for synergy",
+    "slopc: warning: comment contains no emoji [-Wpedantic-slop]",
+    "slopc: note: unrolled 0 loops (they were already unrolled by vibes)",
+};
+static int count_funcs(const char *s) {
+    int n = 0;
+    for (const char *p = s; (p = strstr(p, "func ")); p += 5)
+        if (p == s || p[-1] == '\n' || p[-1] == ' ') n++;
+    return n;
+}
+
 /* ---------- build ---------- */
 static char stack_names[16][32];
 static int stack_n;
@@ -147,6 +187,19 @@ static int build(port *p, int force) {
     heading(title);
     step("source: %s%s", p->dir, "");
 
+    /* "configure" */
+    check_line("for a SlopScript compiler", "slopc " SPM_SLOPC_VERSION " (built in)");
+    check_line("build system type", "i386-slop-slopos");
+    check_line("whether the slop is fresh", "yes");
+    {
+        char d[32], what[64], res[64];
+        for (const char *s = p->depends; (s = word(s, d, sizeof d));) {
+            ksnprintf(what, sizeof what, "for %s", d);
+            ksnprintf(res, sizeof res, "yes (/lib/%s.slop)", d);
+            check_line(what, res);
+        }
+    }
+
     /* concatenate sources */
     size_t cap = 1024, len = 0;
     char *src = kmalloc(cap);
@@ -154,6 +207,8 @@ static int build(port *p, int force) {
     src[0] = 0;
     char fname[48], path[FS_PATH];
     int nfiles = 0, lines = 0;
+    for (const char *s = p->sources; (s = word(s, fname, sizeof fname));) nfiles++;
+    int fi = 0;
     for (const char *s = p->sources; (s = word(s, fname, sizeof fname));) {
         ksnprintf(path, sizeof path, "%s/%s", p->dir, fname);
         fs_node *f = fs_lookup(path);
@@ -168,25 +223,36 @@ static int build(port *p, int force) {
         len += f->size;
         src[len++] = '\n';
         src[len] = 0;
-        for (size_t i = 0; i < f->size; i++) lines += f->data[i] == '\n';
-        nfiles++;
+        int fl = 0;
+        for (size_t i = 0; i < f->size; i++) fl += f->data[i] == '\n';
+        lines += fl;
+        char what[96];
+        ksnprintf(what, sizeof what, "%s -> %s.o (%d lines, %d funcs)", fname, fname, fl, count_funcs(f->data));
+        progress(10 + 50 * ++fi / nfiles, "SLOPC", what);
+        if (rng() % 3 == 0) { colored(0x0E, noise_warn[rng() % (sizeof noise_warn / sizeof noise_warn[0])]); kputc('\n'); }
     }
-    char nbuf[16], lbuf[16];
-    ksnprintf(nbuf, sizeof nbuf, "%d", nfiles);
-    ksnprintf(lbuf, sizeof lbuf, "%d", lines);
-    step("compiling %s file(s), %s lines of artisanal SlopScript", nbuf, lbuf);
 
     char err[200];
     char *linked = slop_link(src, err, sizeof err);
     kfree(src);
     if (!linked) { fail("link failed: %s%s", err, ""); return -1; }
-    step("linked against: %s%s", p->depends[0] ? p->depends : "(nothing)", "");
+    {
+        char what[96];
+        ksnprintf(what, sizeof what, "%s (+ %s)", p->name, p->depends[0] ? p->depends : "no libraries");
+        progress(70, "LINK", what);
+    }
     if (slop_check(linked, p->name, err, sizeof err)) {
         fail("build failed: %s%s", err, "");
         kfree(linked);
         return -1;
     }
-    step("syntax check: ok%s%s", "", "");
+    {
+        char what[96];
+        ksnprintf(what, sizeof what, "%d lines, %d functions, 0 oopsies", lines, count_funcs(linked));
+        progress(85, "CHECK", what);
+        progress(95, "OPTIMIZE", "-O3 -fslop -funroll-vibes");
+        progress(100, "STRIP", "0 bytes removed: the slop is load-bearing");
+    }
 
     char dest[FS_PATH];
     if (!strcmp(p->type, "lib")) ksnprintf(dest, sizeof dest, "/lib/%s.slop", p->name);
@@ -195,6 +261,7 @@ static int build(port *p, int force) {
     kfree(linked);
     if (!out) { fail("could not write %s%s", dest, ""); return -1; }
     step("installed %s%s", dest, "");
+    nap(40);
 
     char rec[400];
     ksnprintf(rec, sizeof rec, "name=%s\nversion=%s\ntype=%s\ndepends=%s\nfile=%s\nport=%s\n",
@@ -316,6 +383,8 @@ static int cmd_new(const char *name) {
 
 int spm_main(int argc, char **argv) {
     fs_mkdir_p(DB); fs_mkdir_p("/bin"); fs_mkdir_p("/lib");
+    quiet_delays = 0;
+    if (argc > 1 && !strcmp(argv[1], "-f")) { quiet_delays = 1; argc--; argv++; }
     const char *c = argc > 1 ? argv[1] : "help";
     if (!strcmp(c, "list")) return cmd_list(0);
     if (!strcmp(c, "search")) { if (argc < 3) { kputs("usage: spm search <word>\n"); return 1; } return cmd_list(argv[2]); }
@@ -340,6 +409,24 @@ int spm_main(int argc, char **argv) {
           "  spm remove <pkg>...    uninstall\n"
           "  spm installed          what's installed\n"
           "  spm new <name>         start your own port in /home/ports/<name>\n"
-          "  spm build <dir>        build and install a port from any directory\n");
+          "  spm build <dir>        build and install a port from any directory\n"
+          "  spm -f <command>       fast mode: skip the dramatic pauses\n");
     return strcmp(c, "help") ? 1 : 0;
+}
+
+int spm_list_ports(spm_pkg *out, int max) {
+    fs_node *items[MAXPKG];
+    int n = fs_list(PORTS, items, MAXPKG), k = 0;
+    for (int i = 0; i < n && k < max; i++) {
+        port p;
+        if (!items[i]->dir || parse_port(items[i]->path, &p, 1)) continue;
+        spm_pkg *o = &out[k++];
+        kstrlcpy(o->name, p.name, sizeof o->name);
+        kstrlcpy(o->version, p.version, sizeof o->version);
+        kstrlcpy(o->type, p.type, sizeof o->type);
+        kstrlcpy(o->desc, p.desc, sizeof o->desc);
+        kstrlcpy(o->depends, p.depends, sizeof o->depends);
+        o->installed = installed(p.name) != 0;
+    }
+    return k;
 }

@@ -7,6 +7,9 @@
 #include "timer.h"
 #include "spm.h"
 #include "slopscript.h"
+#include "de.h"
+#include "fb.h"
+#include "rtc.h"
 
 #define MAXARGS 32
 
@@ -57,13 +60,16 @@ static int resolve_or_complain(const char *cmd, const char *in, char *out) {
 }
 
 static void cmd_help(void) {
-    kputs("Shell:   help clear echo color history about slopfetch mem uptime reboot halt\n"
-          "Files:   ls cd pwd cat write append edit rm mkdir\n"
-          "Slop:    slop [n]   run <file.slop> [args]   spm <command>\n"
-          "\n"
-          "Packages are built from source by spm:  spm list,  spm install slopsay\n"
+    uint8_t c = console_get_color();
+    console_set_color(0x0E); kputs("Shell:   "); console_set_color(c);
+    kputs("help clear echo color history about slopfetch mem uptime date reboot halt\n");
+    console_set_color(0x0E); kputs("Files:   "); console_set_color(c);
+    kputs("ls cd pwd cat write append edit rm mkdir\n");
+    console_set_color(0x0E); kputs("Slop:    "); console_set_color(c);
+    kputs("slop [n]   run <file.slop> [args]   spm <command>   startx\n\n");
+    kputs("Packages are built from source by spm:  spm list,  spm install slopsay\n"
           "Write your own SlopScript:  cat /usr/share/doc/slopscript.txt\n"
-          "Ctrl-C stops a running program.\n");
+          "Keys: Tab completes, Up/Down = history, Ctrl-C stops a program, Ctrl-U clears.\n");
 }
 static void cmd_ls(int argc, char **argv) {
     char dir[FS_PATH];
@@ -283,12 +289,17 @@ static void cmd_reboot(void) {
     outb(0x64, 0xFE);
     for (;;) __asm__ volatile("cli; hlt");
 }
-static void cmd_halt(void) {
-    kputs("It is now safe to turn off your computer.\n");
+void system_poweroff(void) {
     outw(0x604, 0x2000);   /* QEMU */
     outw(0xB004, 0x2000);  /* Bochs, old QEMU */
     outw(0x4004, 0x3400);  /* VirtualBox */
     for (;;) __asm__ volatile("cli; hlt");
+}
+static void cmd_halt(void) {
+    kputs("It is now safe to turn off your computer.\n");
+    if (de_active) de_poweroff();
+    console_flush();
+    system_poweroff();
 }
 
 static int run_file(const char *path, int argc, char **argv) {
@@ -306,7 +317,31 @@ static int run_file(const char *path, int argc, char **argv) {
 static char history[HIST][128];
 static int hist_n;
 
+int shell_busy;
+
+static void cmd_date(void) {
+    rtc_time t;
+    rtc_read(&t);
+    static const char *mon[] = { "Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec" };
+    kprintf("%d %s %d  %02d:%02d:%02d UTC (slop standard time)\n", t.day, mon[(t.month + 11) % 12], t.year, t.hour, t.min, t.sec);
+}
+static void cmd_startx(void) {
+    if (de_active) { kputs("startx: SlopDE is already running. you're in it.\n"); return; }
+    if (!fb_ok) {
+        kputs("startx: SlopDE needs a graphics framebuffer.\n"
+              "        boot the ISO's \"SlopDE\" entry (QEMU's -kernel boot is text-only).\n");
+        return;
+    }
+    de_start();
+}
+
+static void shell_exec_inner(char *line);
 void shell_exec(char *line) {
+    shell_busy = 1;
+    shell_exec_inner(line);
+    shell_busy = 0;
+}
+static void shell_exec_inner(char *line) {
     char copy[256];
     kstrlcpy(copy, line, sizeof copy);
     char *argv[MAXARGS];
@@ -342,6 +377,8 @@ void shell_exec(char *line) {
     }
     else if (!strcmp(c, "about")) kputs("SlopOS " SLOPOS_VERSION ": a hobby x86 OS with its own shell, filesystem,\n"
                                          "language (SlopScript) and source-based package manager (spm).\n");
+    else if (!strcmp(c, "date")) cmd_date();
+    else if (!strcmp(c, "startx")) cmd_startx();
     else if (!strcmp(c, "reboot")) cmd_reboot();
     else if (!strcmp(c, "halt")) cmd_halt();
     else if (!strcmp(c, "run")) {
@@ -364,15 +401,78 @@ void shell_exec(char *line) {
     }
 }
 
+static const char *builtins_list[] = { "help", "clear", "echo", "ls", "cd", "pwd", "cat", "write", "append", "edit",
+    "rm", "mkdir", "spm", "slop", "color", "mem", "uptime", "date", "slopfetch", "history", "about", "reboot",
+    "halt", "run", "startx", 0 };
+static void prompt(void) {
+    uint8_t c = console_get_color();
+    console_set_color(0x0E); kputs("slop");
+    console_set_color(0x07); kprintf(":%s", fs_cwd);
+    console_set_color(0x0A); kputs("> ");
+    console_set_color(c);
+}
+static int add_cand(char cand[][64], int n, int max, const char *s) {
+    if (n >= max) return n;
+    for (int i = 0; i < n; i++) if (!strcmp(cand[i], s)) return n;
+    kstrlcpy(cand[n], s, 64);
+    return n + 1;
+}
+static int complete(const char *line, int ws, char cand[][64], int max) {
+    const char *word = line + ws;
+    size_t wl = strlen(word);
+    int n = 0;
+    int first = 1;
+    for (int i = 0; i < ws; i++) if (line[i] != ' ') first = 0;
+    static const char *spm_cmds[] = { "list", "search", "info", "install", "reinstall", "remove", "installed", "new", "build", 0 };
+    if (first) {
+        for (int i = 0; builtins_list[i]; i++) if (!strncmp(builtins_list[i], word, wl)) n = add_cand(cand, n, max, builtins_list[i]);
+        static fs_node *items[64];
+        int k = fs_list("/bin", items, 64);
+        for (int i = 0; i < k; i++) { const char *b = fs_basename(items[i]->path); if (!strncmp(b, word, wl)) n = add_cand(cand, n, max, b); }
+        return n;
+    }
+    if (!strncmp(line, "spm ", 4)) {
+        int words = 0;
+        for (int i = 0; i < ws; i++) if (line[i] != ' ' && (i == 0 || line[i - 1] == ' ')) words++;
+        if (words == 1) {
+            for (int i = 0; spm_cmds[i]; i++) if (!strncmp(spm_cmds[i], word, wl)) n = add_cand(cand, n, max, spm_cmds[i]);
+            return n;
+        }
+        if (!strncmp(line + 4, "install ", 8) || !strncmp(line + 4, "info ", 5) || !strncmp(line + 4, "remove ", 7) || !strncmp(line + 4, "reinstall ", 10)) {
+            static fs_node *items[64];
+            int k = fs_list(!strncmp(line + 4, "remove ", 7) ? "/var/spm" : "/usr/ports", items, 64);
+            for (int i = 0; i < k; i++) { const char *b = fs_basename(items[i]->path); if (!strncmp(b, word, wl)) n = add_cand(cand, n, max, b); }
+            return n;
+        }
+    }
+    /* paths */
+    char dirpart[FS_PATH], dir[FS_PATH];
+    const char *slash = 0;
+    for (const char *q = word; *q; q++) if (*q == '/') slash = q;
+    size_t dl = slash ? (size_t)(slash - word + 1) : 0;
+    if (dl >= sizeof dirpart) return 0;
+    memcpy(dirpart, word, dl); dirpart[dl] = 0;
+    if (fs_resolve(dl ? dirpart : ".", dir)) return 0;
+    const char *base = word + dl;
+    size_t bl = strlen(base);
+    static fs_node *items[FS_MAX];
+    int k = fs_list(dir, items, FS_MAX);
+    for (int i = 0; i < k && n < max; i++) {
+        const char *b = fs_basename(items[i]->path);
+        if (strncmp(b, base, bl)) continue;
+        char full[64];
+        ksnprintf(full, sizeof full, "%s%s%s", dirpart, b, items[i]->dir ? "/" : "");
+        n = add_cand(cand, n, max, full);
+    }
+    return n;
+}
+
 void shell_run(void) {
     char line[256];
+    static const rl_opts opts = { 1, complete, prompt };
     for (;;) {
-        uint8_t c = console_get_color();
-        console_set_color(0x0E); kputs("slop");
-        console_set_color(0x07); kprintf(":%s", fs_cwd);
-        console_set_color(0x0A); kputs("> ");
-        console_set_color(c);
-        if (console_readline(line, sizeof line) < 0) continue;
+        prompt();
+        if (console_readline_ex(line, sizeof line, &opts) < 0) continue;
         shell_exec(line);
     }
 }
