@@ -1,0 +1,21 @@
+# libascii - boxes and banners. depends on libslop.
+use libslop
+
+func hr(n)
+    return "-" * n
+end
+
+func box(text)
+    let w = len(text) + 2
+    return "+" + hr(w) + "+\n| " + text + " |\n+" + hr(w) + "+"
+end
+
+func banner(text)
+    let w = len(text) + 6
+    return "#" * w + "\n## " + upper(text) + " ##\n" + "#" * w
+end
+
+func bubble(text)
+    let w = len(text) + 2
+    return " " + "_" * w + "\n< " + text + " >\n " + "-" * w
+end

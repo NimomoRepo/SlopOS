@@ -1,0 +1,7 @@
+name=slopgen
+version=3.0
+type=bin
+description=generates corporate slop on demand
+depends=libslop
+sources=words.slop main.slop
+author=the SlopOS slop collective

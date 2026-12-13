@@ -1,0 +1,10 @@
+# fizzbuzz, enterprise edition: now with slop
+let n = 30
+if argc() > 1 then n = num(arg(1)) end
+for i = 1 to n do
+    let out = ""
+    if i % 3 == 0 then out = out + "Fizz" end
+    if i % 5 == 0 then out = out + "Slop" end
+    if out == "" then out = str(i) end
+    print out
+end

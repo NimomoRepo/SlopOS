@@ -1,0 +1,4 @@
+# hello: the first program anyone writes, now artisanally slopped
+let who = "world"
+if argc() > 1 then who = arg(1) end
+print "Hello, " + who + "! Welcome to SlopOS."

@@ -1,0 +1,7 @@
+# slopgen: corporate slop as a service
+use libslop
+let n = 5
+if argc() > 1 then n = num(arg(1)) end
+for i = 1 to n do
+    print "We must " + pick(verbs()) + " our " + pick(adjectives()) + " " + pick(nouns()) + " to " + pick(verbs()) + " the " + pick(nouns()) + "."
+end

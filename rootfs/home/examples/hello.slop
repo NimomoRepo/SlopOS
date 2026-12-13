@@ -1,0 +1,7 @@
+# run me with: run examples/hello.slop
+let name = input("what's your name? ")
+if name == "" then name = "mysterious slopper" end
+print "hello, " + name + "!"
+for i = 1 to 3 do
+    print "slop" * i
+end

@@ -1,0 +1,99 @@
+# snake: eat the $, don't eat yourself. WASD to steer, Q to quit.
+use libslop
+
+let W = 40
+let H = 18
+
+func cell(x, y)
+    return padzero(x, 2) + padzero(y, 2)
+end
+func cx(body, i)
+    return num(sub(body, i * 4, 2))
+end
+func cy(body, i)
+    return num(sub(body, i * 4 + 2, 2))
+end
+func has(body, x, y)
+    let c = cell(x, y)
+    let n = len(body) / 4
+    for i = 0 to n - 1 do
+        if sub(body, i * 4, 4) == c then return true end
+    end
+    return false
+end
+func put(x, y, s)
+    gotoxy(x, y + 1)
+    write s
+end
+
+clear()
+color(14)
+print "SNAKE   WASD to move, Q to quit"
+color(9)
+print "+" + "-" * W + "+"
+for y = 1 to H do print "|" + " " * W + "|" end
+print "+" + "-" * W + "+"
+
+let body = cell(10, 9) + cell(9, 9) + cell(8, 9)
+let dx = 1
+let dy = 0
+let score = 0
+let fx = 0
+let fy = 0
+
+func place_food()
+    fx = rand(W) + 1
+    fy = rand(H) + 1
+    while has(body, fx, fy) do
+        fx = rand(W) + 1
+        fy = rand(H) + 1
+    end
+    color(12)
+    put(fx, fy, "$")
+end
+
+color(10)
+for i = 0 to 2 do put(cx(body, i), cy(body, i), "o") end
+place_food()
+
+let alive = true
+while alive do
+    let k = lower(getkey())
+    if k == "q" then break end
+    if k == "w" and dy == 0 then dx = 0 dy = -1
+    elif k == "s" and dy == 0 then dx = 0 dy = 1
+    elif k == "a" and dx == 0 then dx = -1 dy = 0
+    elif k == "d" and dx == 0 then dx = 1 dy = 0
+    end
+
+    let nx = cx(body, 0) + dx
+    let ny = cy(body, 0) + dy
+    let grow = nx == fx and ny == fy
+    let rest = body
+    if not grow then rest = sub(body, 0, len(body) - 4) end
+
+    if nx < 1 or nx > W or ny < 1 or ny > H or has(rest, nx, ny) then
+        alive = false
+    else
+        color(10)
+        put(cx(body, 0), cy(body, 0), "o")
+        if not grow then
+            let n = len(body) / 4
+            put(cx(body, n - 1), cy(body, n - 1), " ")
+        end
+        body = cell(nx, ny) + rest
+        put(nx, ny, "@")
+        if grow then
+            score = score + 1
+            place_food()
+        end
+        color(14)
+        gotoxy(34, 0)
+        write "score: " + str(score)
+    end
+    sleep(max(60, 150 - score * 5))
+end
+
+color(10)
+gotoxy(0, H + 3)
+print "game over! you ate " + str(score) + " units of slop."

@@ -1,0 +1,7 @@
+name=guess
+version=1.0
+type=bin
+description=guess the number (1-100) game
+depends=
+sources=main.slop
+author=the SlopOS slop collective

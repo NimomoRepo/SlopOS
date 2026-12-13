@@ -1,0 +1,55 @@
+# libslop/lists.slop - SlopScript has no arrays, so lists are strings
+# with a separator: "a|b|c". It's not a bug, it's a design philosophy.
+
+func fields(list, sep)
+    if list == "" then return 0 end
+    let n = 1
+    let p = find(list, sep)
+    while p >= 0 do
+        n = n + 1
+        list = sub(list, p + len(sep), len(list))
+        p = find(list, sep)
+    end
+    return n
+end
+
+func field(list, sep, i)
+    let k = 0
+    while true do
+        let p = find(list, sep)
+        if k == i then
+            if p < 0 then return list end
+            return sub(list, 0, p)
+        end
+        if p < 0 then return "" end
+        list = sub(list, p + len(sep), len(list))
+        k = k + 1
+    end
+end
+
+func item(list, i)
+    return field(list, "|", i)
+end
+
+func count(list)
+    return fields(list, "|")
+end
+
+func pick(list)
+    return item(list, rand(count(list)))
+end
+
+func max(a, b)
+    if a > b then return a end
+    return b
+end
+
+func min(a, b)
+    if a < b then return a end
+    return b
+end
+
+func abs(x)
+    if x < 0 then return -x end
+    return x
+end

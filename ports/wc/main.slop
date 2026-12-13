@@ -1,0 +1,24 @@
+# wc: count lines, words and characters
+if argc() < 2 then
+    print "usage: wc <file>"
+    return
+end
+if not exists(arg(1)) then
+    print "wc: " + arg(1) + ": no such file"
+    return
+end
+let s = readfile(arg(1))
+let lines = 0
+let words = 0
+let inword = false
+for i = 0 to len(s) - 1 do
+    let c = sub(s, i, 1)
+    if c == "\n" then lines = lines + 1 end
+    if c == " " or c == "\n" or c == "\t" then
+        inword = false
+    elif not inword then
+        inword = true
+        words = words + 1
+    end
+end
+print str(lines) + " lines, " + str(words) + " words, " + str(len(s)) + " chars  " + arg(1)

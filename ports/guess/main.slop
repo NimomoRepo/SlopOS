@@ -1,0 +1,19 @@
+# guess: I'm thinking of a number between 1 and 100
+let secret = rand(100) + 1
+let tries = 0
+print "I'm thinking of a number between 1 and 100."
+while true do
+    let g = input("your guess> ")
+    if not isnum(g) then
+        print "that's not a number, that's slop."
+    else
+        let n = num(g)
+        tries = tries + 1
+        if n < secret then print "higher!"
+        elif n > secret then print "lower!"
+        else
+            print "correct! " + str(secret) + " in " + str(tries) + " tries."
+            break
+        end
+    end
+end

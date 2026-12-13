@@ -1,0 +1,7 @@
+name=todo
+version=1.0
+type=bin
+description=a todo list: todo [add <text> | done <n> | clear]
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

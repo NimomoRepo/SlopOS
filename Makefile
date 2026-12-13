@@ -1,16 +1,24 @@
 CC      := gcc
 AS      := nasm
 LD      := ld
-CFLAGS  := -m32 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-builtin \
-           -nostdlib -O2 -Wall -Wextra -std=gnu11
+CFLAGS  := -m32 -march=i686 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-builtin \
+           -fno-tree-loop-distribute-patterns -fwrapv -nostdlib -O2 -std=gnu11 \
+           -Wall -Wextra -Werror
 LDFLAGS := -m elf_i386 -z noexecstack -T src/linker.ld -nostdlib
 BUILD   := build
 KERNEL  := $(BUILD)/slopos.elf
-OBJS    := $(BUILD)/boot.o $(BUILD)/kernel.o
+INITRD  := $(BUILD)/initrd.tar
+ISO     := $(BUILD)/slopos.iso
+SRCS    := $(wildcard src/*.c)
+OBJS    := $(BUILD)/boot.o $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
+ROOTFS  := $(shell find rootfs ports -type f 2>/dev/null)
+QEMU    := qemu-system-i386 -m 128
 
-.PHONY: all run run-serial clean
+.PHONY: all iso run run-serial run-iso test clean site serve
 
-all: $(KERNEL)
+all: $(KERNEL) $(INITRD)
+
+iso: $(ISO)
 
 $(BUILD):
 	mkdir -p $@
@@ -18,19 +26,46 @@ $(BUILD):
 $(BUILD)/boot.o: src/boot.asm | $(BUILD)
 	$(AS) -f elf32 $< -o $@
 
-$(BUILD)/kernel.o: src/kernel.c | $(BUILD)
+$(BUILD)/%.o: src/%.c $(wildcard src/*.h) | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(KERNEL): $(OBJS) src/linker.ld
 	$(LD) $(LDFLAGS) $(OBJS) -o $@
 
-# VGA window + PS/2 keyboard
-run: $(KERNEL)
-	qemu-system-i386 -kernel $(KERNEL)
+# The initrd is a plain ustar archive: rootfs/ plus the ports tree.
+$(INITRD): $(ROOTFS) | $(BUILD)
+	rm -rf $(BUILD)/root && mkdir -p $(BUILD)/root/usr/ports
+	cp -r rootfs/. $(BUILD)/root/
+	cp -r ports/. $(BUILD)/root/usr/ports/
+	tar --format=ustar --owner=0 --group=0 --sort=name --mtime=@0 -cf $@ -C $(BUILD)/root .
 
-# Headless: console on your terminal via COM1 (Ctrl-A X to quit)
-run-serial: $(KERNEL)
-	qemu-system-i386 -kernel $(KERNEL) -nographic
+$(ISO): $(KERNEL) $(INITRD) grub.cfg
+	rm -rf $(BUILD)/isodir && mkdir -p $(BUILD)/isodir/boot/grub
+	cp $(KERNEL) $(INITRD) $(BUILD)/isodir/boot/
+	cp grub.cfg $(BUILD)/isodir/boot/grub/grub.cfg
+	grub-mkrescue -o $@ $(BUILD)/isodir 2>/dev/null
+
+# VGA window + PS/2 keyboard
+run: all
+	$(QEMU) -kernel $(KERNEL) -initrd $(INITRD)
+
+# Headless: the shell on your terminal over COM1 (Ctrl-A X to quit)
+run-serial: all
+	$(QEMU) -kernel $(KERNEL) -initrd $(INITRD) -nographic
+
+run-iso: iso
+	$(QEMU) -cdrom $(ISO)
+
+test: iso
+	python3 tests/run_tests.py $(ISO)
 
 clean:
 	rm -rf $(BUILD)
+
+# The website: index + ISO + in-browser demo (v86), into build/site
+site: iso
+	scripts/fetch-v86.sh $(BUILD)/v86
+	python3 site/build.py $(ISO) $(BUILD)/v86 $(BUILD)/site
+
+serve: site
+	cd $(BUILD)/site && python3 -m http.server 8000

@@ -1,0 +1,7 @@
+name=hello
+version=1.0
+type=bin
+description=the classic. now with slop.
+depends=
+sources=main.slop
+author=the SlopOS slop collective

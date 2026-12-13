@@ -1,0 +1,7 @@
+name=slopsay
+version=2.1
+type=bin
+description=a slop mascot says things (cowsay, but sloppier)
+depends=libascii
+sources=main.slop
+author=the SlopOS slop collective

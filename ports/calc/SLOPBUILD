@@ -1,0 +1,7 @@
+name=calc
+version=1.0
+type=bin
+description=an interactive calculator
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

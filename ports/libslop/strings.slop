@@ -1,0 +1,51 @@
+# libslop/strings.slop - string helpers
+
+func repeat(s, n)
+    return s * n
+end
+
+func padright(s, w)
+    s = str(s)
+    if len(s) >= w then return s end
+    return s + " " * (w - len(s))
+end
+
+func padleft(s, w)
+    s = str(s)
+    if len(s) >= w then return s end
+    return " " * (w - len(s)) + s
+end
+
+func center(s, w)
+    s = str(s)
+    let left = (w - len(s)) / 2
+    if left < 0 then return s end
+    return padright(" " * left + s, w)
+end
+
+func padzero(n, w)
+    return "0" * (w - len(str(n))) + str(n)
+end
+
+func trim(s)
+    let a = 0
+    let b = len(s)
+    while a < b and sub(s, a, 1) == " " do a = a + 1 end
+    while b > a and sub(s, b - 1, 1) == " " do b = b - 1 end
+    return sub(s, a, b - a)
+end
+
+func replace(s, from, repl)
+    let out = ""
+    let p = find(s, from)
+    while p >= 0 and len(from) > 0 do
+        out = out + sub(s, 0, p) + repl
+        s = sub(s, p + len(from), len(s))
+        p = find(s, from)
+    end
+    return out + s
+end
+
+func startswith(s, prefix)
+    return sub(s, 0, len(prefix)) == prefix
+end

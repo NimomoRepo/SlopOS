@@ -1,0 +1,26 @@
+# primes: trial division, artisanally
+let limit = 100
+if argc() > 1 then limit = num(arg(1)) end
+let line = ""
+let found = 0
+for n = 2 to limit do
+    let prime = true
+    let d = 2
+    while d * d <= n do
+        if n % d == 0 then
+            prime = false
+            break
+        end
+        d = d + 1
+    end
+    if prime then
+        line = line + str(n) + " "
+        found = found + 1
+        if len(line) > 70 then
+            print line
+            line = ""
+        end
+    end
+end
+if line != "" then print line end
+print str(found) + " primes up to " + str(limit)

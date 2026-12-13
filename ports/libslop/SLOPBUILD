@@ -1,0 +1,7 @@
+name=libslop
+version=1.0
+type=lib
+description=the SlopOS standard library: strings, lists, maths
+depends=
+sources=strings.slop lists.slop
+author=the SlopOS slop collective

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SlopOS: the operating system nobody asked for</title>
+<meta name="description" content="SlopOS: a hobby x86 operating system with its own kernel, shell, filesystem, language and source-based package manager. Download the ISO or boot it in your browser.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫠</text></svg>">
+</head>
+<body>
+<div class="marquee" aria-hidden="true"><div class="marquee-track">
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A PACKAGE MANAGER ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW WITH A PACKAGE MANAGER ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE (5 MB) ★</span>
+</div></div>
+
+<header class="hero">
+  <div class="sticker s1">NO<br>MISTAKE™</div>
+  <div class="sticker s2">{{VERSION}}<br>FRESH SLOP</div>
+<pre class="logo" aria-label="SlopOS">
+  ____  _              ___  ____
+ / ___|| | ___  _ __  / _ \/ ___|
+ \___ \| |/ _ \| '_ \| | | \___ \
+  ___) | | (_) | |_) | |_| |___) |
+ |____/|_|\___/| .__/ \___/|____/
+               |_|
+</pre>
+  <h1>The operating system <em>nobody</em> asked for.</h1>
+  <p class="lede">A from-scratch x86 OS with its <strong>own kernel</strong>, <strong>own shell</strong>, <strong>own filesystem</strong>,
+     <strong>own programming language</strong> and <strong>own source-based package manager</strong>.
+     It's slop, but it's <em>our</em> slop.</p>
+  <div class="cta">
+    <a class="btn btn-big" href="slopos.iso" download>⬇ Download slopos.iso <small>{{ISO_SIZE}} · {{VERSION}}</small></a>
+    <a class="btn btn-alt" href="#demo">▶ Boot it in your browser</a>
+    <a class="btn btn-ghost" href="https://github.com/NimomoRepo/SlopOS">★ Source on GitHub</a>
+  </div>
+  <p class="sha">sha256 <code>{{ISO_SHA256}}</code> · <a href="slopos.iso.sha256">.sha256</a></p>
+</header>
+
+<main>
+<section id="demo" class="panel">
+  <h2><span class="num">01</span> Try it right now</h2>
+  <p>This is the real ISO, booting in a PC emulated in your browser (<a href="https://github.com/copy/v86">v86</a>). Click the screen to type.
+     Nothing is installed on your computer. It's slop-in-a-box.</p>
+  <div class="demo-shell">
+    <div class="demo-bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span id="demo-status">powered off. the slop is sleeping.</span>
+    </div>
+    <div id="screen" tabindex="0">
+      <div class="screen-text"></div>
+      <canvas class="screen-canvas"></canvas>
+      <button id="boot" class="boot-btn">▶ BOOT SLOPOS<small>downloads ~7 MB · runs locally</small></button>
+    </div>
+    <div class="demo-keys" id="demo-keys" hidden>
+      <span>try:</span>
+      <button data-cmd="slopfetch">slopfetch</button>
+      <button data-cmd="spm list">spm list</button>
+      <button data-cmd="spm install snake">spm install snake</button>
+      <button data-cmd="snake">snake</button>
+      <button data-cmd="spm install slopsay">spm install slopsay</button>
+      <button data-cmd="slopsay hello from the browser">slopsay</button>
+      <button data-cmd="help">help</button>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2><span class="num">02</span> Everything is ours</h2>
+  <p>No Linux. No libc. No borrowed slop. Every layer was written for SlopOS.</p>
+  <div class="grid">
+    <article class="card"><h3>slopkernel</h3><p>32-bit protected-mode Multiboot kernel. VGA text console mirrored to serial, PS/2 keyboard, a TSC clock calibrated against the PIT, and a first-fit heap.</p></article>
+    <article class="card"><h3>SlopFS</h3><p>An in-RAM filesystem unpacked from a tar initrd at boot. Directories, files, and total amnesia on reboot. Very zen.</p></article>
+    <article class="card"><h3>slopsh</h3><p>The shell: <code>ls cd cat edit rm mkdir write</code>, history, Ctrl-C, a line editor in the proud tradition of <code>ed</code>, and <code>slopfetch</code>.</p></article>
+    <article class="card"><h3>SlopScript</h3><p>Our own language: ints, strings, functions, recursion, loops, a linker for libraries, and a copying garbage collector. Every program on the system is written in it.</p></article>
+    <article class="card hot"><h3>spm</h3><p>The Slop Package Manager. Source-based: it resolves dependencies, then compiles, links, checks and installs every package from its port, Gentoo-style but faster, because the ports are tiny.</p></article>
+    <article class="card"><h3>slopsite</h3><p>This page. Built by CI straight from the repo: the ports table, the ISO and its checksum are all generated, and every build boots the ISO and passes ~100 tests before it ships.</p></article>
+  </div>
+</section>
+
+<section class="panel">
+  <h2><span class="num">03</span> spm: compile your slop from source</h2>
+<pre class="term"><span class="p">slop:/home&gt;</span> spm install slopsay
+<span class="y">==&gt;</span> <b>Building libslop 1.0 (lib)</b>
+<span class="c">  -&gt;</span> compiling 2 file(s), 106 lines of artisanal SlopScript
+<span class="c">  -&gt;</span> syntax check: ok
+<span class="c">  -&gt;</span> installed /lib/libslop.slop
+<span class="y">==&gt;</span> <b>Building libascii 1.0 (lib)</b>
+<span class="c">  -&gt;</span> linked against: libslop
+<span class="y">==&gt;</span> <b>Building slopsay 2.1 (bin)</b>
+<span class="c">  -&gt;</span> installed /bin/slopsay
+<span class="g">spm: 3 package(s) built and installed.</span> run it with: slopsay
+<span class="p">slop:/home&gt;</span> slopsay zero mistakes
+ ________________
+&lt; zero mistakes &gt;
+ ----------------
+    \
+     \    .-"""-.
+         / .===. \
+         \/ 6 6 \/
+         ( \___/ )
+     ___ooo___ooo___</pre>
+  <h3>The ports tree ({{NPORTS}} ports, all on the ISO)</h3>
+  <div class="table-wrap"><table class="ports">
+    <thead><tr><th>port</th><th>version</th><th>type</th><th>depends</th><th>description</th></tr></thead>
+    <tbody>
+{{PORTS}}
+    </tbody>
+  </table></div>
+  <p>Make your own: <code>spm new myapp</code>, <code>edit /home/ports/myapp/main.slop</code>, <code>spm build /home/ports/myapp</code>, <code>myapp</code>.
+     To ship it to everyone, open a pull request that adds <code>ports/myapp/</code>.</p>
+</section>
+
+<section class="panel">
+  <h2><span class="num">04</span> SlopScript in 20 seconds</h2>
+<pre class="code"><span class="k">use</span> libslop                      <span class="cm"># linked in by spm at build time</span>
+
+<span class="k">func</span> fib(n)
+    <span class="k">if</span> n &lt; 2 <span class="k">then return</span> n <span class="k">end</span>
+    <span class="k">return</span> fib(n - 1) + fib(n - 2)
+<span class="k">end</span>
+
+<span class="k">let</span> name = input(<span class="s">"who are you? "</span>)
+<span class="k">for</span> i = 1 <span class="k">to</span> 10 <span class="k">do</span>
+    <span class="k">print</span> padleft(i, 2), fib(i), <span class="s">"slop"</span> * i
+<span class="k">end</span>
+<span class="k">print</span> <span class="s">"bye, "</span> + upper(name)</pre>
+  <p>Two types, about 20 built-ins (<code>input sub find rand gotoxy getkey sleep readfile writefile</code>…), and error messages with line numbers.
+     The full reference ships on the ISO: <code>cat /usr/share/doc/slopscript.txt</code>.</p>
+</section>
+
+<section class="panel">
+  <h2><span class="num">05</span> Install the slop</h2>
+  <div class="grid two">
+    <article class="card">
+      <h3>QEMU (recommended)</h3>
+<pre class="term">qemu-system-i386 -m 128 -cdrom slopos.iso</pre>
+      <p>Prefer your terminal? Add <code>-nographic</code> and the shell runs over the serial port. Quit with <code>Ctrl-A X</code>.</p>
+    </article>
+    <article class="card">
+      <h3>VirtualBox / VMware</h3>
+      <p>New VM → type <em>Other</em> / <em>Other (32-bit)</em>, 64 MB of RAM is plenty, no disk needed. Attach <code>slopos.iso</code> as the optical drive and boot.</p>
+    </article>
+    <article class="card">
+      <h3>A real PC (brave)</h3>
+<pre class="term">sudo dd if=slopos.iso of=/dev/sdX bs=4M status=progress</pre>
+      <p>The ISO is a hybrid image: write it to a USB stick and boot in <strong>legacy BIOS / CSM</strong> mode. No UEFI yet. Nothing touches your disks: SlopOS lives in RAM.</p>
+    </article>
+    <article class="card">
+      <h3>Build it yourself</h3>
+<pre class="term">git clone https://github.com/NimomoRepo/SlopOS
+cd SlopOS && make iso && make test</pre>
+      <p>Needs <code>gcc nasm make grub-pc-bin xorriso mtools qemu-system-x86</code>. <code>make test</code> boots the ISO and runs the whole test suite.</p>
+    </article>
+  </div>
+</section>
+
+<section class="panel faq">
+  <h2><span class="num">06</span> Frequently asked slop</h2>
+  <details><summary>Is this a real operating system?</summary><p>Yes. It boots on bare metal (well, BIOS), manages memory, drives the screen and keyboard, has a filesystem, runs programs written in its own language and installs packages built from source. It does not, however, have a web browser, which is why you're reading this on yours.</p></details>
+  <details><summary>Why is it called SlopOS?</summary><p>Because the internet is full of slop and we decided to make ours on purpose, with care, and tests.</p></details>
+  <details><summary>Does my stuff survive a reboot?</summary><p>No. SlopFS lives in RAM. Think of it as an OS that respects your privacy by forgetting everything.</p></details>
+  <details><summary>Can I add a package?</summary><p>Yes. A port is a folder with a <code>SLOPBUILD</code> file and some <code>.slop</code> sources. Add it under <code>ports/</code> and open a pull request; CI builds it into the next ISO.</p></details>
+  <details><summary>"NO MISTAKE"?</summary><p>Every push boots the ISO in QEMU and drives it through ~100 checks: the shell, the editor, every port building from source, the games, error handling, Ctrl-C, garbage collection and memory leaks. If anything fails, nothing ships.</p></details>
+</section>
+</main>
+
+<footer>
+  <p>SlopOS {{VERSION}} · build <code>{{COMMIT}}</code> · {{DATE}} · GPL-3.0 ·
+     in-browser demo by <a href="https://github.com/copy/v86">v86</a> (BSD-2-Clause) with SeaBIOS (LGPL)</p>
+  <p class="tiny">No AI-generated buzzwords were harmed in the making of this website. Several were deployed.</p>
+</footer>
+<script src="v86/libv86.js" defer></script>
+<script src="demo.js" defer></script>
+</body>
+</html>

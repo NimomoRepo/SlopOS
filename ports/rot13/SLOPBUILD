@@ -1,0 +1,7 @@
+name=rot13
+version=1.0
+type=bin
+description=military-grade encryption: rot13 <text>
+depends=
+sources=main.slop
+author=the SlopOS slop collective

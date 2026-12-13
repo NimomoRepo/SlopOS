@@ -1,0 +1,13 @@
+# fortune: wisdom, slopped
+use libslop
+let f = "A clean build is just slop that hasn't been tested yet.|"
+f = f + "Today you will mass-produce something nobody asked for.|"
+f = f + "The real package manager was the friends we compiled along the way.|"
+f = f + "Your code has no bugs. It has undocumented features.|"
+f = f + "Ship it. Slop is a state of mind.|"
+f = f + "A wise programmer once said: it works on my VM.|"
+f = f + "There is no cloud. It's just someone else's slop.|"
+f = f + "Rewrite it in SlopScript.|"
+f = f + "You will soon receive a pull request of unusual size.|"
+f = f + "Zero mistakes were made. Some slop was."
+print pick(f)

@@ -1,0 +1,7 @@
+name=fortune
+version=1.3
+type=bin
+description=slop-flavoured wisdom for your terminal
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

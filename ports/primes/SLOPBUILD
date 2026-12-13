@@ -1,0 +1,7 @@
+name=primes
+version=1.0
+type=bin
+description=print prime numbers: primes [limit]
+depends=
+sources=main.slop
+author=the SlopOS slop collective

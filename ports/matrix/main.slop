@@ -1,0 +1,17 @@
+# matrix: falling green slop. press any key to wake up.
+clear()
+color(2)
+let frames = 0
+while getkey() == "" do
+    for i = 1 to 8 do
+        gotoxy(rand(79), rand(24))
+        write chr(33 + rand(90))
+        gotoxy(rand(79), rand(24))
+        write " "
+    end
+    frames = frames + 1
+    sleep(15)
+end
+color(10)
+clear()
+print "you woke up after " + str(frames) + " frames. the slop was real all along."

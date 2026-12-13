@@ -1,0 +1,13 @@
+# the sample from the website: run examples/tour.slop
+use libslop                      # linked in by spm at build time
+
+func fib(n)
+    if n < 2 then return n end
+    return fib(n - 1) + fib(n - 2)
+end
+
+let name = input("who are you? ")
+for i = 1 to 10 do
+    print padleft(i, 2), fib(i), "slop" * i
+end
+print "bye, " + upper(name)

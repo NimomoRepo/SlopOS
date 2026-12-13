@@ -1,0 +1,17 @@
+# rot13: military-grade encryption (not actually)
+func rot(c)
+    let o = ord(c)
+    if o >= 97 and o <= 122 then return chr((o - 97 + 13) % 26 + 97) end
+    if o >= 65 and o <= 90 then return chr((o - 65 + 13) % 26 + 65) end
+    return c
+end
+
+let text = ""
+for i = 1 to argc() - 1 do
+    if i > 1 then text = text + " " end
+    text = text + arg(i)
+end
+if text == "" then text = input("text> ") end
+let out = ""
+for i = 0 to len(text) - 1 do out = out + rot(sub(text, i, 1)) end
+print out

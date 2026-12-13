@@ -1,0 +1,41 @@
+# todo: a todo list that lives until reboot (SlopFS is RAM, like all good slop)
+use libslop
+let file = "/home/todo.txt"
+let list = readfile(file)
+let cmd = arg(1)
+
+if cmd == "add" then
+    let text = ""
+    for i = 2 to argc() - 1 do
+        if i > 2 then text = text + " " end
+        text = text + arg(i)
+    end
+    if text == "" then text = input("what needs slopping? ") end
+    writefile(file, list + text + "\n")
+    print "added: " + text
+elif cmd == "done" then
+    let n = num(arg(2))
+    let total = fields(list, "\n") - 1
+    if n < 1 or n > total then
+        print "no such item: " + arg(2)
+    else
+        let out = ""
+        for i = 0 to total - 1 do
+            if i != n - 1 then out = out + field(list, "\n", i) + "\n" end
+        end
+        writefile(file, out)
+        print "done: " + field(list, "\n", n - 1) + " (slopped it)"
+    end
+elif cmd == "clear" then
+    writefile(file, "")
+    print "list cleared. inbox zero achieved."
+elif cmd == "" then
+    let total = fields(list, "\n") - 1
+    if total < 1 then
+        print "nothing to do. suspicious."
+    else
+        for i = 0 to total - 1 do print padleft(i + 1, 3) + ". " + field(list, "\n", i) end
+    end
+else
+    print "usage: todo [add <text> | done <n> | clear]"
+end

@@ -1,0 +1,7 @@
+name=fizzbuzz
+version=1.0
+type=bin
+description=fizzbuzz, enterprise edition
+depends=
+sources=main.slop
+author=the SlopOS slop collective

@@ -1,0 +1,17 @@
+# slopsay: like cowsay, but the cow is made of slop
+use libascii
+
+let text = ""
+for i = 1 to argc() - 1 do
+    if i > 1 then text = text + " " end
+    text = text + arg(i)
+end
+if text == "" then text = "Introducing: " + pick("AI-powered|artisanal|quantum|serverless") + " slop " + pick("at scale.|in production.|that nobody asked for.") end
+
+print bubble(text)
+print "    \\"
+print "     \\    .-\"\"\"-."
+print "         / .===. \\"
+print "         \\/ 6 6 \\/"
+print "         ( \\___/ )"
+print "     ___ooo___ooo___"

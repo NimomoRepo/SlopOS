@@ -1,0 +1,7 @@
+name=libascii
+version=1.0
+type=lib
+description=boxes, banners and other ASCII art primitives
+depends=libslop
+sources=ascii.slop
+author=the SlopOS slop collective

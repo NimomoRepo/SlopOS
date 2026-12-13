@@ -1,0 +1,7 @@
+name=snake
+version=1.0
+type=bin
+description=the snake game. WASD to move, eat the slop
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

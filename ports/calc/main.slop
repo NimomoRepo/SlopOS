@@ -1,0 +1,31 @@
+# calc: type things like 6 * 7. "q" quits.
+use libslop
+
+func apply(a, op, b)
+    if op == "+" then return a + b end
+    if op == "-" then return a - b end
+    if op == "*" then return a * b end
+    if op == "/" or op == "%" then
+        if b == 0 then
+            print "division by zero: nice try"
+            return 0
+        end
+        if op == "/" then return a / b end
+        return a % b
+    end
+    print "unknown operator: " + op
+    return 0
+end
+
+print "slopcalc: enter <number> <op> <number>, e.g. 6 * 7. q to quit."
+while true do
+    let line = trim(input("calc> "))
+    if line == "q" or line == "quit" then break end
+    if fields(line, " ") != 3 then
+        print "format: <number> <op> <number>"
+    elif not isnum(field(line, " ", 0)) or not isnum(field(line, " ", 2)) then
+        print "those aren't numbers"
+    else
+        print "= " + str(apply(num(field(line, " ", 0)), field(line, " ", 1), num(field(line, " ", 2))))
+    end
+end

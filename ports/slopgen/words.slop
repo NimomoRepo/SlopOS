@@ -1,0 +1,10 @@
+# slopgen/words.slop - the vocabulary of slop
+func adjectives()
+    return "synergistic|blockchain-native|AI-powered|quantum|artisanal|web-scale|serverless|cloud-first|hyper-personalised|mission-critical|disruptive|frictionless"
+end
+func nouns()
+    return "paradigm|ecosystem|value stream|north star|flywheel|platform|thought leadership|growth hack|deliverable|single pane of glass|learning journey|vibe"
+end
+func verbs()
+    return "leverage|unlock|operationalise|reimagine|democratise|productise|synergise|10x|double-click on|circle back on|boil the ocean of|right-size"
+end

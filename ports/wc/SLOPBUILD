@@ -1,0 +1,7 @@
+name=wc
+version=1.0
+type=bin
+description=count lines, words and characters: wc <file>
+depends=
+sources=main.slop
+author=the SlopOS slop collective

@@ -1,0 +1,36 @@
+SLOPSCRIPT - the language of SlopOS
+===================================
+Two types: integers and strings. Newlines don't matter much.
+
+  let x = 5               create a variable (local inside a function)
+  x = x + 1               change it
+  print "a", x            print with spaces between, then a newline
+  write "no newline"      print without a newline
+  # comment
+
+  if x > 3 then ... elif x == 3 then ... else ... end
+  while x < 10 do ... end          break leaves a loop
+  for i = 1 to 10 do ... end
+  func add(a, b) return a + b end
+  return                            at the top level, ends the program
+
+Operators: + - * / %   == != < > <= >=   and or not
+  "ab" + 1   -> "ab1"      "ab" * 3  -> "ababab"
+
+Built-in functions:
+  input(prompt)   num(s)   str(x)   len(s)   sub(s, start, n)   find(s, x)
+  upper(s)  lower(s)  chr(n)  ord(s)  isnum(s)  rand(n)  arg(i)  argc()
+  readfile(path)  writefile(path, s)  exists(path)
+  clear()  color(n)  gotoxy(x, y)  getkey()  sleep(ms)  time()
+
+Libraries: put "use libslop" on its own line. spm links the library in at
+build time ("run" does too). Libraries live in /lib and come from spm.
+
+Packages: a port is a directory with a SLOPBUILD file and sources:
+  name=myapp
+  version=0.1
+  type=bin              (or lib)
+  description=...
+  depends=libslop       (space-separated)
+  sources=main.slop     (space-separated, concatenated in order)
+"spm new myapp" makes one for you. "spm build <dir>" builds it.

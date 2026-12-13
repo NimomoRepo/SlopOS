@@ -1,0 +1,7 @@
+name=matrix
+version=1.0
+type=bin
+description=falling green slop. press any key to wake up
+depends=
+sources=main.slop
+author=the SlopOS slop collective
