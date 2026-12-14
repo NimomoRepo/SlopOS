@@ -1,6 +1,7 @@
-/* SlopDE: window manager, desktop, taskbar and start menu.
- * The desktop runs inside console_poll(): whenever anything waits for input,
- * the desktop gets to process the mouse and repaint. */
+/* SlopDE: the desktop of SlopOS. A display server, window manager, desktop,
+ * taskbar and start menu in one Linux process: it draws on /dev/fb0, reads
+ * the keyboard and mouse from /dev/input/event*, and runs every Terminal as
+ * its own process on a pseudo-terminal. */
 #include "de.h"
 #include "de_internal.h"
 #include "console.h"
@@ -8,21 +9,31 @@
 #include "timer.h"
 #include "rtc.h"
 #include "shell.h"
-#include "io.h"
+#include <unistd.h>
+#include <stdio.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <poll.h>
+#include <stdlib.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <linux/fb.h>
+#include <linux/kd.h>
+#include <linux/input.h>
 
 int de_active;
 int scr_w, scr_h;
-win *term_win;
 
-#define MAXWIN 16
+#define MAXWIN 24
 static win wins[MAXWIN];
 static win *z[MAXWIN];       /* bottom .. top */
 static int nz;
 static surface wall;
 static int dirty, mouse_moved;
 static int mx, my, mbtn;
-static uint32_t last_render, last_blink, balloon_until;
-static int blink_on, last_min = -1;
+static uint32_t last_render, balloon_until;
+static int last_min = -1;
 static int menu_open;
 static int hover_key = -1;
 
@@ -130,7 +141,6 @@ win *wm_open(const char *title, int icon, int cw, int ch) {
     return w;
 }
 void wm_close(win *w) {
-    if (w == term_win) { w->minimized = 1; dirty = 1; return; }   /* the shell is load-bearing */
     if (w->closed) w->closed(w);
     if (w->st) kfree(w->st);
     int i = zindex(w);
@@ -266,6 +276,14 @@ void draw_icon(const gctx *gg, int id, int x, int y, int s) {
         g_fill(&g, S(4), S(13), S(24), S(2) ? S(2) : 1, 0x9a6230);
         g_fill(&g, S(14), S(8), S(4), S(20), 0xf3d6a6);
         break;
+    case IC_TASKS:
+        g_rrect(&g, S(2), S(4), S(28), S(24), S(4), 0x1a64dc);
+        g_rrect(&g, S(4), S(6), S(24), S(20), S(3), 0x0d1b2a);
+        g_line(&g, S(6), S(20), S(11), S(14), s >= 24 ? 2 : 1, 0x39d353);
+        g_line(&g, S(11), S(14), S(15), S(18), s >= 24 ? 2 : 1, 0x39d353);
+        g_line(&g, S(15), S(18), S(20), S(9), s >= 24 ? 2 : 1, 0x39d353);
+        g_line(&g, S(20), S(9), S(26), S(13), s >= 24 ? 2 : 1, 0x39d353);
+        break;
     case IC_LOGO:
         g_circle(&g, S(16), S(19), S(10), 0x39d353);
         g_line(&g, S(16), S(3), S(9), S(15), S(3), 0x39d353);
@@ -280,44 +298,47 @@ void draw_icon(const gctx *gg, int id, int x, int y, int s) {
 /* ---------- desktop icons ---------- */
 static const struct { const char *label; int icon; } desk[] = {
     { "My Slop", IC_FILES }, { "Terminal", IC_TERM }, { "Slop Store", IC_STORE }, { "SlopPad", IC_PAD },
-    { "SlopPaint", IC_PAINT }, { "Slopsweeper", IC_MINES }, { "Slop Bin", IC_BIN },
+    { "SlopPaint", IC_PAINT }, { "Slopsweeper", IC_MINES }, { "Task Manager", IC_TASKS }, { "Slop Bin", IC_BIN },
 };
 #define NDESK ((int)(sizeof desk / sizeof desk[0]))
 static void desk_rect(int i, int *x, int *y) {
-    int per = (scr_h - TASKBAR_H - 16) / 92;
-    *x = 14 + (i / per) * 92; *y = 14 + (i % per) * 92;
+    int per = (scr_h - TASKBAR_H - 16) / 86;
+    *x = 14 + (i / per) * 92; *y = 10 + (i % per) * 86;
 }
 static void open_desk(int i) {
     switch (i) {
     case 0: app_files("/home"); break;
-    case 1: wm_restore(term_win); break;
+    case 1: app_terminal(); break;
     case 2: app_store(); break;
     case 3: app_pad(0); break;
     case 4: app_paint(); break;
     case 5: app_mines(); break;
-    case 6: msgbox("Slop Bin", "The Slop Bin is full of perfectly good slop.\nEmptying it would be wasteful."); break;
+    case 6: app_tasks(); break;
+    case 7: msgbox("Slop Bin", "The Slop Bin is full of perfectly good slop.\nEmptying it would be wasteful."); break;
     }
 }
 
 /* ---------- start menu ---------- */
 #define MENU_W 420
-#define MENU_H 504
+#define MENU_H 556
+#define MENU_LEFT 8
 static const struct { const char *name, *desc; int icon; } menu_left[] = {
     { "Terminal", "slopsh, the shell", IC_TERM }, { "My Slop", "browse your files", IC_FILES },
     { "Slop Store", "packages, from source", IC_STORE }, { "SlopPad", "edit text and code", IC_PAD },
     { "SlopPaint", "make some art", IC_PAINT }, { "Slopsweeper", "a classic, slopped", IC_MINES },
-    { "Linux Shell", "BusyBox sh, real Linux", IC_TERM },
+    { "Linux Shell", "BusyBox sh, real Linux", IC_TERM }, { "Task Manager", "processes and memory", IC_TASKS },
 };
 static const struct { const char *name; int icon; } menu_right[] = {
-    { "Home", IC_FOLDER }, { "Ports tree", IC_PKG }, { "Programs", IC_FOLDER }, { "SlopScript Guide", IC_DOC }, { "About SlopOS", IC_ABOUT },
+    { "Home", IC_FOLDER }, { "Ports tree", IC_PKG }, { "Programs", IC_FOLDER }, { "SlopScript Guide", IC_DOC },
+    { "System Info", IC_PROG }, { "About SlopOS", IC_ABOUT },
 };
 static int menu_y(void) { return scr_h - TASKBAR_H - MENU_H; }
-static int menu_hit(int px, int py) {   /* 0-6 left, 10-14 right, 20 log off, 21 turn off, -1 none, -2 inside */
+static int menu_hit(int px, int py) {   /* 0-7 left, 10-15 right, 20 log off, 21 turn off, -1 none, -2 inside */
     int y0 = menu_y();
     if (!in_rect(px, py, 0, y0, MENU_W, MENU_H)) return -1;
     int ly = py - y0 - 64;
-    if (px < 236 && ly >= 6 && ly < 6 + 7 * 52) return (ly - 6) / 52;
-    if (px >= 236 && ly >= 10 && ly < 10 + 5 * 40) return 10 + (ly - 10) / 40;
+    if (px < 236 && ly >= 6 && ly < 6 + MENU_LEFT * 52) return (ly - 6) / 52;
+    if (px >= 236 && ly >= 10 && ly < 10 + 6 * 40) return 10 + (ly - 10) / 40;
     if (py >= y0 + MENU_H - 50) {
         if (in_rect(px, py, MENU_W - 250, y0 + MENU_H - 44, 112, 34)) return 20;
         if (in_rect(px, py, MENU_W - 128, y0 + MENU_H - 44, 112, 34)) return 21;
@@ -328,18 +349,20 @@ static void menu_action(int h) {
     menu_open = 0;
     dirty = 1;
     switch (h) {
-    case 0: wm_restore(term_win); break;
+    case 0: app_terminal(); break;
     case 1: app_files("/home"); break;
     case 2: app_store(); break;
     case 3: app_pad(0); break;
     case 4: app_paint(); break;
     case 5: app_mines(); break;
-    case 6: term_inject("sh"); break;
+    case 6: app_linux_shell(); break;
+    case 7: app_tasks(); break;
     case 10: app_files("/home"); break;
     case 11: app_files("/usr/ports"); break;
-    case 12: app_files("/bin"); break;
+    case 12: app_files("/usr/local/bin"); break;
     case 13: app_pad("/usr/share/doc/slopscript.txt"); break;
-    case 14: app_about(); break;
+    case 14: term_inject("slopfetch; echo; uname -a; echo; free; echo; df -h /"); break;
+    case 15: app_about(); break;
     case 20: de_logoff(); break;
     case 21: de_poweroff(); break;
     }
@@ -359,14 +382,14 @@ static void draw_menu(const gctx *g) {
     g_fill(g, 236, y0 + 64, MENU_W - 238, MENU_H - 64 - 52, 0xdbe9fb);
     g_fill(g, 236, y0 + 64, 1, MENU_H - 64 - 52, 0xb7cdea);
     int h = menu_hit(mx, my);
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < MENU_LEFT; i++) {
         int iy = y0 + 64 + 6 + i * 52;
         if (h == i) g_rrect(g, 6, iy, 226, 50, 6, 0x2f7ff5);
         draw_icon(g, menu_left[i].icon, 14, iy + 9, 32);
         g_text(g, &font_ui_bold, 56, iy + 9, menu_left[i].name, h == i ? 0xffffff : 0x1d2733);
         g_text(g, &font_ui, 56, iy + 27, menu_left[i].desc, h == i ? 0xdbe9ff : 0x6b7684);
     }
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 6; i++) {
         int iy = y0 + 64 + 10 + i * 40;
         if (h == 10 + i) g_rrect(g, 240, iy, MENU_W - 246, 38, 6, 0x2f7ff5);
         draw_icon(g, menu_right[i].icon, 248, iy + 7, 24);
@@ -666,7 +689,7 @@ void de_mouse(int dx, int dy, int buttons) {
     for (int i = 0; i < nz; i++) {
         win *w = z[i];
         int nx = w == cw ? cx : -1, ny = w == cw ? cy : -1;
-        if (w->mx != nx || w->my != ny) { w->mx = nx; w->my = ny; if (w->paint && w != term_win) dirty = 1; }
+        if (w->mx != nx || w->my != ny) { w->mx = nx; w->my = ny; if (w->paint && !term_is(w)) dirty = 1; }
     }
     int hk = hover_of(mx, my);
     if (hk != hover_key) { hover_key = hk; dirty = 1; }
@@ -676,32 +699,23 @@ void de_wheel(int dz) {
     win *w = client_win_at(mx, my, &cx, &cy);
     if (w && w->wheel) { w->wheel(w, dz); dirty = 1; }
 }
+static void cycle_windows(void) {
+    if (nz < 2) { if (nz) wm_restore(z[0]); return; }
+    win *bottom = z[0];
+    wm_restore(bottom);
+}
 int de_key(int c) {
     if (menu_open && c == 27) { menu_open = 0; dirty = 1; return 1; }
     win *f = wm_focused();
-    if (!f || f->minimized || f == term_win) return 0;
+    if (!f || f->minimized) return 0;
     if (f->key) { f->key(f, c); dirty = 1; }
     return 1;
 }
-void de_term_changed(void) { if (term_win && !term_win->minimized) dirty = 1; }
-
-void de_tick(void) {
-    uint32_t now = de_now();
-    if (term_win && wm_focused() == term_win && !term_win->minimized && now - last_blink > 530) {
-        last_blink = now; blink_on = !blink_on; dirty = 1;
-    }
-    if (balloon_until && now >= balloon_until) { balloon_until = 0; dirty = 1; }
-    if (now - last_render > 2000) {
-        rtc_time t; rtc_read(&t);
-        if (t.min != last_min) dirty = 1;
-    }
-    int interval = shell_busy ? 90 : 20;
-    if (dirty && now - last_render >= (uint32_t)interval) render();
-    else if (mouse_moved && !dirty) { fb_cursor_draw(mx, my); mouse_moved = 0; }
-}
-int de_blink(void) { return blink_on; }
+void de_term_changed(void) { dirty = 1; }
+int de_blink(void) { return (de_now() / 530) % 2 == 0; }
 
 /* ---------- lifecycle ---------- */
+static int quit, quit_code;
 int de_start(void) {
     if (!fb_ok) return -1;
     if (de_active) return 0;
@@ -711,9 +725,9 @@ int de_start(void) {
     memset(wins, 0, sizeof wins);
     nz = 0;
     menu_open = 0;
-    console_set_mode(CON_TERM, 80, 25);
     de_active = 1;
-    term_win = app_terminal();
+    win *t = app_terminal();
+    if (t) { t->x = scr_w > t->w + 140 ? 130 : 0; t->y = 30; }
     balloon_until = de_now() + 12000;
     dirty = 1;
     render();
@@ -721,19 +735,12 @@ int de_start(void) {
 }
 void de_stop(void) {
     if (!de_active) return;
-    for (int i = 0; i < MAXWIN; i++) if (wins[i].used && &wins[i] != term_win) wm_close(&wins[i]);
+    for (int i = 0; i < MAXWIN; i++) if (wins[i].used) wm_close(&wins[i]);
     de_active = 0;
-    term_win = 0;
     nz = 0;
-    memset(wins, 0, sizeof wins);
     fb_cursor_hide();
-    console_set_mode(CON_FB, fb_w / 8, fb_h / 16);
 }
-void de_logoff(void) {
-    de_stop();
-    kputs("SlopDE: logged off. The slop will be here when you get back (type: startx).\n");
-    if (!shell_busy) console_push('\n');
-}
+void de_logoff(void) { quit = 1; quit_code = 0; }
 void de_poweroff(void) {
     gctx g = g_screen();
     g_fill(&g, 0, 0, scr_w, scr_h, 0x000000);
@@ -741,21 +748,200 @@ void de_poweroff(void) {
     g_text_center(&g, &font_ui, 0, scr_h / 2 + 14, scr_w, "(the slop has been saved nowhere, as is tradition)", 0x9a6a20);
     fb_cursor_hide();
     fb_present();
-    system_poweroff();
+    quit = 1; quit_code = 0;
+    de_stop();
+    if (!fork()) { execl("/sbin/poweroff", "poweroff", (char *)0); _exit(1); }
+    for (;;) pause();
 }
 
-/* ---------- glue ---------- */
-void term_inject(const char *cmd) {
-    if (shell_busy) {
-        msgbox("Terminal is busy", "The terminal is still running something.\nFinish it (or press Ctrl-C in it) first.");
-        return;
+/* ---------- Linux: framebuffer, input devices, the event loop ---------- */
+static int vt_fd = -1;
+static int open_fb(void) {
+    int fd = open("/dev/fb0", O_RDWR | O_CLOEXEC);
+    if (fd < 0) return -1;
+    struct fb_var_screeninfo v;
+    struct fb_fix_screeninfo f;
+    if (ioctl(fd, FBIOGET_VSCREENINFO, &v) || ioctl(fd, FBIOGET_FSCREENINFO, &f)) { close(fd); return -1; }
+    void *p = mmap(0, f.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (p == MAP_FAILED) { close(fd); return -1; }
+    return fb_init((uint32_t)(uintptr_t)p, f.line_length, v.xres, v.yres, v.bits_per_pixel, (int)v.red.offset, (int)v.green.offset, (int)v.blue.offset);
+}
+
+#define MAXIN 16
+static int in_fd[MAXIN], n_in;
+static int in_abs[MAXIN][4];          /* min/max x, min/max y for absolute pointers */
+static void open_inputs(void) {
+    for (int i = 0; i < 32 && n_in < MAXIN; i++) {
+        char p[32];
+        ksnprintf(p, sizeof p, "/dev/input/event%d", i);
+        int fd = open(p, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+        if (fd < 0) continue;
+        ioctl(fd, EVIOCGRAB, 1);           /* ours now: keys don't leak into the text console underneath */
+        struct input_absinfo ax, ay;
+        if (!ioctl(fd, EVIOCGABS(ABS_X), &ax) && !ioctl(fd, EVIOCGABS(ABS_Y), &ay) && ax.maximum > ax.minimum) {
+            in_abs[n_in][0] = ax.minimum; in_abs[n_in][1] = ax.maximum; in_abs[n_in][2] = ay.minimum; in_abs[n_in][3] = ay.maximum;
+        }
+        in_fd[n_in++] = fd;
     }
-    console_push(21);                 /* Ctrl-U: clear whatever was half-typed */
-    for (const char *s = cmd; *s; s++) console_push((uint8_t)*s);
-    console_push('\n');
-    wm_restore(term_win);
 }
 
+/* US keyboard; Linux key codes 1..57 are the PC scancodes */
+static const char kc_lower[64] = {
+    0, 27, '1','2','3','4','5','6','7','8','9','0','-','=','\b','\t',
+    'q','w','e','r','t','y','u','i','o','p','[',']','\n', 0,
+    'a','s','d','f','g','h','j','k','l',';','\'','`', 0, '\\',
+    'z','x','c','v','b','n','m',',','.','/', 0, '*', 0, ' ',
+};
+static const char kc_upper[64] = {
+    0, 27, '!','@','#','$','%','^','&','*','(',')','_','+','\b','\t',
+    'Q','W','E','R','T','Y','U','I','O','P','{','}','\n', 0,
+    'A','S','D','F','G','H','J','K','L',':','"','~', 0, '|',
+    'Z','X','C','V','B','N','M','<','>','?', 0, '*', 0, ' ',
+};
+static int shift, ctrl, alt, caps, meta;
+static void key_event(int code, int value) {
+    int down = value != 0;
+    switch (code) {
+    case KEY_LEFTSHIFT: case KEY_RIGHTSHIFT: shift = down; return;
+    case KEY_LEFTCTRL: case KEY_RIGHTCTRL: ctrl = down; return;
+    case KEY_LEFTALT: case KEY_RIGHTALT: alt = down; return;
+    case KEY_LEFTMETA: case KEY_RIGHTMETA:
+        if (!down && meta == 1) { menu_open = !menu_open; dirty = 1; }   /* tap the Windows key: start menu */
+        meta = down ? 1 : 0;
+        return;
+    case KEY_CAPSLOCK: if (value == 1) caps = !caps; return;
+    }
+    if (!down) return;
+    if (meta) meta = 2;
+    int k = -1;
+    switch (code) {
+    case KEY_UP: k = K_UP; break;       case KEY_DOWN: k = K_DOWN; break;
+    case KEY_LEFT: k = K_LEFT; break;   case KEY_RIGHT: k = K_RIGHT; break;
+    case KEY_HOME: k = K_HOME; break;   case KEY_END: k = K_END; break;
+    case KEY_DELETE: k = K_DEL; break;
+    case KEY_PAGEUP: k = shift ? K_PGUP + 0x100 : K_PGUP; break;
+    case KEY_PAGEDOWN: k = shift ? K_PGDN + 0x100 : K_PGDN; break;
+    case KEY_KPENTER: k = '\n'; break;  case KEY_KPSLASH: k = '/'; break;
+    case KEY_KPMINUS: k = '-'; break;   case KEY_KPPLUS: k = '+'; break;
+    default:
+        if (code < 64) {
+            char c = shift ? kc_upper[code] : kc_lower[code];
+            if (caps && c >= 'a' && c <= 'z') c -= 32;
+            else if (caps && c >= 'A' && c <= 'Z') c += 32;
+            if (!c) return;
+            k = (uint8_t)c;
+        }
+    }
+    if (k < 0) return;
+    /* desktop shortcuts */
+    if (alt && k == '\t') { cycle_windows(); return; }
+    if (alt && code == KEY_F4) { win *f = wm_focused(); if (f) wm_close(f); return; }
+    if (ctrl && alt && (k == 't' || k == 'T')) { app_terminal(); return; }
+    if (ctrl && alt && (k == K_DEL || k == '\b')) { de_logoff(); return; }
+    if (ctrl && k < 128 && ((k | 32) >= 'a' && (k | 32) <= 'z')) k = (k | 32) - 'a' + 1;
+    else if (ctrl && (k == '[' || k == '\\' || k == ']')) k = k - '[' + 27;
+    if (alt && k < 128) {                        /* Meta: ESC prefix, like every terminal */
+        win *f = wm_focused();
+        if (f && term_is(f) && f->key) f->key(f, 27);
+    }
+    if (!de_key(k) && k == 27) { menu_open = 0; dirty = 1; }
+}
+static int rel_dx, rel_dy, rel_wheel, btns, abs_x = -1, abs_y = -1;
+static void input_ready(int idx) {
+    struct input_event ev[64];
+    for (;;) {
+        ssize_t n = read(in_fd[idx], ev, sizeof ev);
+        if (n <= 0) return;
+        for (int i = 0; i < (int)(n / (ssize_t)sizeof ev[0]); i++) {
+            struct input_event *e = &ev[i];
+            if (e->type == EV_KEY) {
+                if (e->code == BTN_LEFT || e->code == BTN_TOUCH) btns = e->value ? btns | 1 : btns & ~1;
+                else if (e->code == BTN_RIGHT) btns = e->value ? btns | 2 : btns & ~2;
+                else if (e->code == BTN_MIDDLE) btns = e->value ? btns | 4 : btns & ~4;
+                else if (e->code < BTN_MISC) key_event(e->code, e->value);
+            } else if (e->type == EV_REL) {
+                if (e->code == REL_X) rel_dx += e->value;
+                else if (e->code == REL_Y) rel_dy += e->value;
+                else if (e->code == REL_WHEEL) rel_wheel += e->value;
+            } else if (e->type == EV_ABS && in_abs[idx][1] > in_abs[idx][0]) {
+                if (e->code == ABS_X) abs_x = (e->value - in_abs[idx][0]) * (scr_w - 1) / (in_abs[idx][1] - in_abs[idx][0]);
+                if (e->code == ABS_Y) abs_y = (e->value - in_abs[idx][2]) * (scr_h - 1) / (in_abs[idx][3] - in_abs[idx][2]);
+            } else if (e->type == EV_SYN && e->code == SYN_REPORT) {
+                int dx = rel_dx, dy = rel_dy;
+                if (abs_x >= 0) { dx += abs_x - mx; dy += abs_y - my; abs_x = abs_y = -1; }
+                de_mouse(dx, dy, btns);
+                if (rel_wheel) de_wheel(rel_wheel);
+                rel_dx = rel_dy = rel_wheel = 0;
+            }
+        }
+    }
+}
+static void on_signal(int sig) { (void)sig; quit = 1; quit_code = 0; }
+static void reap(void) {
+    int st;
+    pid_t pid;
+    while ((pid = waitpid(-1, &st, WNOHANG)) > 0)
+        for (int i = 0; i < MAXWIN; i++) if (wins[i].used && term_is(&wins[i]) && term_reaped(&wins[i], pid, st)) { dirty = 1; break; }
+}
+int de_main(int argc, char **argv) {
+    (void)argc; (void)argv;
+    if (open_fb()) { dprintf(2, "slopde: no usable framebuffer (/dev/fb0)\n"); return 1; }
+    vt_fd = open("/dev/tty0", O_RDWR | O_CLOEXEC);
+    if (vt_fd >= 0) ioctl(vt_fd, KDSETMODE, KD_GRAPHICS);
+    open_inputs();
+    signal(SIGPIPE, SIG_IGN);
+    signal(SIGINT, on_signal); signal(SIGTERM, on_signal); signal(SIGHUP, on_signal);
+    setenv("SLOPDE", "1", 1);
+    if (chdir(getenv("HOME") ? getenv("HOME") : "/home")) {}
+    fs_init();
+    de_start();
+    struct pollfd pf[MAXIN + MAXWIN];
+    win *pw[MAXIN + MAXWIN];
+    uint32_t last_blink_slot = 0;
+    int announced = 0;
+    while (!quit) {
+        int n = 0;
+        for (int i = 0; i < n_in; i++) { pf[n].fd = in_fd[i]; pf[n].events = POLLIN; pw[n] = 0; n++; }
+        for (int i = 0; i < MAXWIN; i++)
+            if (wins[i].used && term_is(&wins[i]) && term_fd(&wins[i]) >= 0) { pf[n].fd = term_fd(&wins[i]); pf[n].events = POLLIN; pw[n] = &wins[i]; n++; }
+        uint32_t now = de_now();
+        int timeout = dirty ? (int)(now - last_render >= 16 ? 0 : 16 - (now - last_render)) : 250;
+        if (poll(pf, (nfds_t)n, timeout) > 0) {
+            for (int i = 0; i < n; i++) {
+                if (!pf[i].revents) continue;
+                if (i < n_in) input_ready(i);
+                else if (pw[i]->used && term_io(pw[i])) dirty = 1;
+            }
+        }
+        reap();
+        now = de_now();
+        /* the blinking cursor of the focused terminal, the clock, the balloon */
+        win *f = wm_focused();
+        uint32_t slot = now / 530;
+        if (f && term_is(f) && !f->minimized && slot != last_blink_slot) { last_blink_slot = slot; dirty = 1; }
+        if (balloon_until && now >= balloon_until) { balloon_until = 0; dirty = 1; }
+        if (now - last_render > 2000) { rtc_time t; rtc_read(&t); if (t.min != last_min) dirty = 1; }
+        if (app_tick()) dirty = 1;
+        if (dirty && now - last_render >= 16) {
+            render();
+            if (!announced) {   /* tell the serial console (tests, the web demo) that the desktop is drawn */
+                announced = 1;
+                int c = open("/dev/console", O_WRONLY | O_NOCTTY | O_CLOEXEC);
+                if (c >= 0) { dprintf(c, "\r\nSlopDE: desktop is up (%dx%d)\r\n", scr_w, scr_h); close(c); }
+            }
+        } else if (mouse_moved && !dirty) { fb_cursor_draw(mx, my); mouse_moved = 0; }
+    }
+    de_stop();
+    reap();
+    gctx g = g_screen();
+    g_fill(&g, 0, 0, scr_w, scr_h, 0);
+    fb_present();
+    if (vt_fd >= 0) ioctl(vt_fd, KDSETMODE, KD_TEXT);
+    for (int i = 0; i < n_in; i++) { ioctl(in_fd[i], EVIOCGRAB, 0); close(in_fd[i]); }
+    return quit_code;
+}
+
+/* ---------- message boxes ---------- */
 typedef struct { char text[256]; } msg_st;
 static void msg_paint(win *w, const gctx *g, int cw, int ch) {
     msg_st *m = w->st;

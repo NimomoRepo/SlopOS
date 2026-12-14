@@ -1,17 +1,11 @@
-/* CMOS real-time clock. */
+/* Wall-clock time (the kernel read the CMOS clock for us at boot). */
 #include "rtc.h"
-#include "io.h"
+#include <time.h>
 
-static int cmos(int reg) { outb(0x70, (uint8_t)reg); return inb(0x71); }
-static int bcd(int v) { return (v & 15) + (v >> 4) * 10; }
 void rtc_read(rtc_time *t) {
-    for (int i = 0; i < 1000 && (cmos(0x0A) & 0x80); i++) {}
-    int sec = cmos(0), min = cmos(2), hour = cmos(4), day = cmos(7), mon = cmos(8), year = cmos(9);
-    int fmt = cmos(0x0B);
-    if (!(fmt & 4)) {
-        sec = bcd(sec); min = bcd(min); day = bcd(day); mon = bcd(mon); year = bcd(year);
-        hour = bcd(hour & 0x7F) | (hour & 0x80);
-    }
-    if (!(fmt & 2) && (hour & 0x80)) hour = ((hour & 0x7F) + 12) % 24;
-    t->sec = sec; t->min = min; t->hour = hour & 0x7F; t->day = day; t->month = mon; t->year = 2000 + year;
+    time_t now = time(0);
+    struct tm tm;
+    localtime_r(&now, &tm);
+    t->sec = tm.tm_sec; t->min = tm.tm_min; t->hour = tm.tm_hour;
+    t->day = tm.tm_mday; t->month = tm.tm_mon + 1; t->year = tm.tm_year + 1900;
 }

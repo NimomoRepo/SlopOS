@@ -8,7 +8,8 @@ SHA=b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314
 URL=https://archive.ubuntu.com/ubuntu/pool/main/b/busybox/busybox_$VER.orig.tar.bz2
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-[ -x "$OUT/busybox" ] && [ "$OUT/busybox.stamp" -nt "$HERE/scripts/busybox.config-fragment" ] && { echo "busybox: up to date"; exit 0; }
+KEY=$(cat "$HERE/scripts/busybox.config-fragment" "$0" | sha256sum | cut -c1-16)
+[ -x "$OUT/busybox" ] && [ "$(cat "$OUT/busybox.stamp" 2>/dev/null)" = "$KEY" ] && { echo "busybox: up to date"; exit 0; }
 
 WORK="$OUT/src"
 mkdir -p "$WORK"
@@ -37,5 +38,5 @@ echo "busybox: compiling (static, i386)"
 make -s -j"$(nproc)" >/dev/null 2>"$OUT/busybox-build.log" || { tail -30 "$OUT/busybox-build.log"; exit 1; }
 cp busybox "$OUT/busybox"
 strip "$OUT/busybox"
-touch "$OUT/busybox.stamp"
+echo "$KEY" > "$OUT/busybox.stamp"
 echo "busybox: $(wc -c < "$OUT/busybox") bytes, $(./busybox --list | wc -l) applets"

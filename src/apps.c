@@ -1,44 +1,14 @@
-/* SlopDE apps: Terminal, My Slop, SlopPad, Slop Store, SlopPaint,
- * Slopsweeper and About. */
+/* SlopDE apps: My Slop, SlopPad, Slop Store, SlopPaint, Slopsweeper and
+ * About. (Terminal is term.c, Task Manager is tasks.c.) */
 #include "de_internal.h"
 #include "console.h"
 #include "lib.h"
 #include "timer.h"
 #include "spm.h"
 #include "shell.h"
-
-int de_blink(void);
-
-/* ================= Terminal ================= */
-#define TPAD 8
-static void term_paint(win *w, const gctx *g, int cw, int ch) {
-    g_fill(g, 0, 0, cw, ch, 0x0c0c0c);
-    int ox = (cw - con_w * 8) / 2, oy = (ch - con_h * 16) / 2;
-    if (ox < 0) ox = 0;
-    if (oy < 0) oy = 0;
-    for (int y = 0; y < con_h; y++)
-        for (int x = 0; x < con_w; x++) {
-            uint16_t v = con_cells[y * con_w + x];
-            uint32_t bg = console_rgb((v >> 12) & 15);
-            g_mono(g, ox + x * 8, oy + y * 16, (unsigned char)(v & 0xFF), console_rgb((v >> 8) & 15), bg);
-        }
-    if (wm_focused() == w && de_blink()) {
-        uint16_t v = con_cells[con_cy * con_w + con_cx];
-        g_mono(g, ox + con_cx * 8, oy + con_cy * 16, (unsigned char)(v & 0xFF), 0x0c0c0c, console_rgb(console_get_color() & 15));
-    } else if (wm_focused() != w) {
-        g_rect_line(g, ox + con_cx * 8, oy + con_cy * 16, 8, 16, console_rgb(console_get_color() & 15));
-    }
-}
-win *app_terminal(void) {
-    win *w = wm_open("Terminal - slopsh", IC_TERM, con_w * 8 + 2 * TPAD, con_h * 16 + 2 * TPAD);
-    if (!w) return 0;
-    w->resizable = 0;
-    w->paint = term_paint;
-    w->x = scr_w > w->w + 140 ? 130 : 0;
-    w->y = 40;
-    if (w->y + w->h > scr_h - TASKBAR_H) w->y = 0;
-    return w;
-}
+#include <unistd.h>
+#include <sys/sysinfo.h>
+#include <sys/utsname.h>
 
 /* ================= My Slop (files) ================= */
 #define F_ROW 26
@@ -53,7 +23,7 @@ static int ends_with(const char *s, const char *suf) {
 static int file_icon(fs_node *n) {
     if (n->dir) return IC_FOLDER;
     if (ends_with(n->path, ".slop")) return IC_SLOP;
-    if (!strncmp(n->path, "/bin/", 5)) return IC_PROG;
+    if (n->mode & 0111) return IC_PROG;
     if (ends_with(n->path, "SLOPBUILD")) return IC_PKG;
     return IC_DOC;
 }
@@ -71,7 +41,7 @@ static void files_open(win *w, files_st *s, fs_node *n) {
     if (n->dir) { files_go(w, s, n->path); return; }
     char cmd[FS_PATH + 8];
     if (ends_with(n->path, ".slop")) { ksnprintf(cmd, sizeof cmd, "run %s", n->path); term_inject(cmd); }
-    else if (!strncmp(n->path, "/bin/", 5)) term_inject(fs_basename(n->path));
+    else if (n->mode & 0111) term_inject(n->path);
     else app_pad(n->path);
 }
 static void files_paint(win *w, const gctx *g, int cw, int ch) {
@@ -646,17 +616,20 @@ static void about_paint(win *w, const gctx *g, int cw, int ch) {
     g_vgrad(g, 0, 0, cw, 120, 0x2f7ff5, 0x1552b5);
     draw_icon(g, IC_LOGO, 24, 22, 72);
     g_text(g, &font_ui_huge, 108, 26, "SlopOS", 0xffffff);
-    g_text(g, &font_ui, 110, 84, SLOPOS_VERSION "  with SlopDE 1.0 \"Slop Hills\"", 0xdbe9ff);
-    size_t total, used;
-    heap_stats(&total, &used);
-    uint32_t up = timer_ms() / 1000;
+    g_text(g, &font_ui, 110, 84, SLOPOS_VERSION "  with SlopDE 2.0 \"Slop Hills\"  -  a Linux distribution", 0xdbe9ff);
+    struct sysinfo si;
+    sysinfo(&si);
+    struct utsname u;
+    uname(&u);
+    uint32_t up = (uint32_t)si.uptime, unit = si.mem_unit ? si.mem_unit : 1;
+    uint32_t total = (uint32_t)((uint64_t)si.totalram * unit / 1048576), used = total - (uint32_t)((uint64_t)(si.freeram + si.bufferram) * unit / 1048576);
     spm_pkg pk[64];
     int n = spm_list_ports(pk, 64), inst = 0;
     for (int i = 0; i < n; i++) inst += pk[i].installed;
     char lines[6][96];
-    ksnprintf(lines[0], 96, "Kernel        slopkernel (i386, monolithic, vibes-based)");
+    ksnprintf(lines[0], 96, "Kernel        Linux %s (%s)", u.release, u.machine);
     ksnprintf(lines[1], 96, "Desktop       SlopDE on a %dx%d framebuffer", scr_w, scr_h);
-    ksnprintf(lines[2], 96, "Memory        %u KiB used of %u KiB", (uint32_t)(used / 1024), (uint32_t)(total / 1024));
+    ksnprintf(lines[2], 96, "Memory        %u MiB used of %u MiB, %d processes", used, total, (int)si.procs);
     ksnprintf(lines[3], 96, "Uptime        %u min %u s", up / 60, up % 60);
     ksnprintf(lines[4], 96, "Packages      %d installed, %d in the ports tree", inst, n);
     ksnprintf(lines[5], 96, "Slop level    maximum. zero mistakes.");

@@ -1,14 +1,30 @@
-/* SlopFS: a flat table of absolute paths living entirely in RAM. */
+/* SlopFS, Linux edition: the same little API the slop code always used
+ * (fs_lookup gives you a node with the whole file in ->data), now backed by
+ * the real Linux filesystem. Nodes are cached by path and reloaded when the
+ * file changes underneath us. */
 #include "fs.h"
 #include "lib.h"
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <dirent.h>
+#include <errno.h>
 
-static fs_node nodes[FS_MAX];
 char fs_cwd[FS_PATH] = "/";
+static fs_node **cache;
+static int ncache, capcache;
+static char empty[1];
+#define FS_FILE_MAX (32u << 20)
 
 void fs_init(void) {
-    memset(nodes, 0, sizeof nodes);
-    nodes[0].used = nodes[0].dir = 1;
-    kstrlcpy(nodes[0].path, "/", FS_PATH);
+    if (!getcwd(fs_cwd, sizeof fs_cwd)) kstrlcpy(fs_cwd, "/", FS_PATH);
+}
+int fs_chdir(const char *abs) {
+    if (chdir(abs)) return -1;
+    kstrlcpy(fs_cwd, abs, FS_PATH);
+    return 0;
 }
 
 int fs_resolve(const char *in, char *out) {
@@ -42,11 +58,6 @@ int fs_resolve(const char *in, char *out) {
     return 0;
 }
 
-fs_node *fs_lookup(const char *abs) {
-    for (int i = 0; i < FS_MAX; i++)
-        if (nodes[i].used && !strcmp(nodes[i].path, abs)) return &nodes[i];
-    return 0;
-}
 const char *fs_basename(const char *abs) {
     const char *s = abs, *b = abs;
     for (; *s; s++) if (*s == '/' && s[1]) b = s + 1;
@@ -59,194 +70,155 @@ void fs_parent(const char *abs, char *out) {
     if (!last || last == out) kstrlcpy(out, "/", FS_PATH);
     else *last = 0;
 }
-static fs_node *alloc_node(const char *abs) {
+static fs_node *node_for(const char *abs) {
+    for (int i = 0; i < ncache; i++) if (!strcmp(cache[i]->path, abs)) return cache[i];
     if (strlen(abs) >= FS_PATH) return 0;
-    for (int i = 0; i < FS_MAX; i++) if (!nodes[i].used) {
-        memset(&nodes[i], 0, sizeof nodes[i]);
-        nodes[i].used = 1;
-        kstrlcpy(nodes[i].path, abs, FS_PATH);
-        return &nodes[i];
+    if (ncache == capcache) {
+        int nc = capcache ? capcache * 2 : 256;
+        fs_node **c = krealloc(cache, (size_t)nc * sizeof *c);
+        if (!c) return 0;
+        cache = c; capcache = nc;
     }
-    return 0;
-}
-static int parent_is_dir(const char *abs) {
-    char par[FS_PATH];
-    fs_parent(abs, par);
-    fs_node *p = fs_lookup(par);
-    return p && p->dir;
-}
-int fs_mkdir(const char *abs) {
-    fs_node *n = fs_lookup(abs);
-    if (n) return n->dir ? 0 : -1;
-    if (!parent_is_dir(abs)) return -1;
-    n = alloc_node(abs);
-    if (!n) return -1;
-    n->dir = 1;
-    return 0;
-}
-int fs_mkdir_p(const char *abs) {
-    char buf[FS_PATH];
-    kstrlcpy(buf, abs, FS_PATH);
-    for (char *s = buf + 1; *s; s++) {
-        if (*s != '/') continue;
-        *s = 0;
-        if (fs_mkdir(buf)) return -1;
-        *s = '/';
-    }
-    return fs_mkdir(buf);
-}
-fs_node *fs_write(const char *abs, const void *data, size_t len) {
-    fs_node *n = fs_lookup(abs);
-    if (n && n->dir) return 0;
-    if (!n) {
-        if (!parent_is_dir(abs)) return 0;
-        n = alloc_node(abs);
-        if (!n) return 0;
-    }
-    char *buf = kmalloc(len + 1);
-    if (!buf) { if (!n->data) n->used = 0; return 0; }
-    memcpy(buf, data, len);
-    buf[len] = 0;
-    kfree(n->data);
-    n->data = buf;
-    n->size = len;
-    n->cap = len + 1;
+    fs_node *n = kcalloc(sizeof *n);
+    if (!n) return 0;
+    kstrlcpy(n->path, abs, FS_PATH);
+    n->data = empty;
+    cache[ncache++] = n;
     return n;
 }
-int fs_append(const char *abs, const void *data, size_t len) {
-    fs_node *n = fs_lookup(abs);
-    if (!n) return fs_write(abs, data, len) ? 0 : -1;
-    if (n->dir) return -1;
-    if (n->size + len + 1 > n->cap) {           /* grow geometrically: Linux programs append in small chunks */
-        size_t cap = n->cap < 64 ? 64 : n->cap;
-        while (cap < n->size + len + 1) cap *= 2;
-        char *buf = krealloc(n->data, cap);
-        if (!buf) return -1;
-        n->data = buf;
-        n->cap = cap;
-    }
-    memcpy(n->data + n->size, data, len);
-    n->size += len;
-    n->data[n->size] = 0;
-    return 0;
+static void drop_data(fs_node *n) {
+    if (n->data && n->data != empty) kfree(n->data);
+    n->data = empty; n->cap = 0; n->loaded = 0;
 }
-int fs_write_at(const char *abs, size_t off, const void *data, size_t len) {
-    fs_node *n = fs_lookup(abs);
-    if (!n || n->dir) return -1;
-    if (off > n->size) {                        /* a hole: fill with zeros */
-        size_t gap = off - n->size;
-        char *z = kcalloc(gap + 1);
-        if (!z) return -1;
-        int r = fs_append(abs, z, gap);
-        kfree(z);
-        if (r) return -1;
+/* refresh a node's metadata from stat(); 0 if the path exists */
+static fs_node *stat_node(const char *abs, struct stat *st) {
+    if (stat(abs, st)) {
+        for (int i = 0; i < ncache; i++) if (!strcmp(cache[i]->path, abs)) { cache[i]->used = 0; drop_data(cache[i]); }
+        return 0;
     }
-    size_t inside = n->size - off;              /* bytes that overwrite existing content */
-    if (inside > len) inside = len;
-    memcpy(n->data + off, data, inside);
-    if (len > inside) return fs_append(abs, (const char *)data + inside, len - inside);
-    return 0;
+    fs_node *n = node_for(abs);
+    if (!n) return 0;
+    int changed = !n->used || n->mtime != (int64_t)st->st_mtim.tv_sec * 1000000000 + st->st_mtim.tv_nsec
+                  || n->size != (size_t)st->st_size || n->ino != (uint32_t)st->st_ino;
+    n->used = 1;
+    n->dir = S_ISDIR(st->st_mode);
+    n->mode = st->st_mode;
+    if (changed) drop_data(n);
+    n->mtime = (int64_t)st->st_mtim.tv_sec * 1000000000 + st->st_mtim.tv_nsec;
+    n->ino = (uint32_t)st->st_ino;
+    n->size = S_ISREG(st->st_mode) ? (size_t)st->st_size : 0;
+    return n;
 }
-int fs_rename(const char *from, const char *to) {
-    fs_node *n = fs_lookup(from);
-    if (!n) return -1;
-    if (n == &nodes[0]) return -4;
-    if (!strcmp(from, to)) return 0;
-    size_t fl = strlen(from);
-    if (!strncmp(to, from, fl) && to[fl] == '/') return -4;
-    char par[FS_PATH];
-    fs_parent(to, par);
-    fs_node *pn = fs_lookup(par);
-    if (!pn || !pn->dir) return -1;
-    fs_node *t = fs_lookup(to);
-    if (t) {
-        if (n->dir && !t->dir) return -2;
-        if (!n->dir && t->dir) return -2;
-        if (fs_remove(to) == -2) return -3;
-    }
-    size_t tl = strlen(to);
-    for (int i = 0; i < FS_MAX; i++) {
-        if (!nodes[i].used) continue;
-        char *p = nodes[i].path;
-        if (!strcmp(p, from)) kstrlcpy(p, to, FS_PATH);
-        else if (n->dir && !strncmp(p, from, fl) && p[fl] == '/') {
-            char tmp[FS_PATH];
-            if (tl + strlen(p + fl) >= FS_PATH) continue;
-            ksnprintf(tmp, sizeof tmp, "%s%s", to, p + fl);
-            kstrlcpy(p, tmp, FS_PATH);
+fs_node *fs_lookup(const char *abs) {
+    struct stat st;
+    fs_node *n = stat_node(abs, &st);
+    if (!n || n->dir || n->loaded || !S_ISREG(st.st_mode)) return n;
+    if (n->size > FS_FILE_MAX) return n;          /* too big to slurp: metadata only */
+    int fd = open(abs, O_RDONLY);
+    if (fd < 0) return n;
+    /* read to EOF: /proc and /sys files say they're 0 bytes long */
+    size_t cap = n->size ? n->size + 1 : 4096, got = 0;
+    char *d = kmalloc(cap + 1);
+    while (d) {
+        if (got == cap) {
+            if (cap >= FS_FILE_MAX) break;
+            char *nd = krealloc(d, cap * 2 + 1);
+            if (!nd) break;
+            d = nd; cap *= 2;
         }
+        ssize_t r = read(fd, d + got, cap - got);
+        if (r <= 0) break;
+        got += (size_t)r;
     }
-    return 0;
+    close(fd);
+    if (!d) return n;
+    d[got] = 0;
+    n->data = d; n->size = got; n->cap = cap + 1;
+    n->loaded = S_ISREG(st.st_mode) && st.st_size > 0;   /* virtual files: read fresh every time */
+    if (!n->loaded) n->mtime = -1;
+    return n;
 }
-static int is_child(const char *dir, const char *path) {
-    size_t l = strlen(dir);
-    if (!strcmp(dir, "/")) l = 0;
-    if (strncmp(dir, path, l) || path[l] != '/' || !path[l + 1]) return 0;
-    return strchr(path + l + 1, '/') == 0;
+static int parent_is_dir(const char *abs) {
+    char p[FS_PATH];
+    fs_parent(abs, p);
+    struct stat st;
+    return !stat(p, &st) && S_ISDIR(st.st_mode);
+}
+int fs_mkdir(const char *abs) {
+    if (!parent_is_dir(abs)) return -1;
+    if (mkdir(abs, 0755) && errno != EEXIST) return -1;
+    struct stat st;
+    return !stat(abs, &st) && S_ISDIR(st.st_mode) ? 0 : -1;
+}
+int fs_mkdir_p(const char *abs) {
+    char p[FS_PATH];
+    kstrlcpy(p, abs, FS_PATH);
+    for (char *s = p + 1; *s; s++)
+        if (*s == '/') { *s = 0; mkdir(p, 0755); *s = '/'; }
+    return fs_mkdir(p);
+}
+static int put(const char *abs, int flags, size_t off, const void *data, size_t len) {
+    if (!parent_is_dir(abs)) return -1;
+    int fd = open(abs, O_WRONLY | O_CREAT | flags, 0644);
+    if (fd < 0) return -1;
+    if (off && lseek(fd, (off_t)off, SEEK_SET) < 0) { close(fd); return -1; }
+    const char *p = data;
+    while (len) {
+        ssize_t w = write(fd, p, len);
+        if (w <= 0) { close(fd); return -1; }
+        p += w; len -= (size_t)w;
+    }
+    return close(fd);
+}
+fs_node *fs_write(const char *abs, const void *data, size_t n) {
+    if (put(abs, O_TRUNC, 0, data, n)) return 0;
+    return fs_lookup(abs);
+}
+int fs_append(const char *abs, const void *data, size_t n) { return put(abs, O_APPEND, 0, data, n); }
+int fs_write_at(const char *abs, size_t off, const void *data, size_t n) { return put(abs, 0, off, data, n); }
+int fs_rename(const char *from, const char *to) {
+    if (!rename(from, to)) return 0;
+    switch (errno) {
+    case ENOENT: return -1;
+    case EISDIR: case ENOTDIR: return -2;
+    case ENOTEMPTY: case EEXIST: return -3;
+    case EINVAL: return -4;
+    }
+    return -1;
 }
 int fs_remove(const char *abs) {
-    fs_node *n = fs_lookup(abs);
-    if (!n) return -1;
-    if (n == &nodes[0]) return -3;
-    if (n->dir)
-        for (int i = 0; i < FS_MAX; i++)
-            if (nodes[i].used && is_child(abs, nodes[i].path)) return -2;
-    kfree(n->data);
-    memset(n, 0, sizeof *n);
+    if (!strcmp(abs, "/")) return -3;
+    struct stat st;
+    if (lstat(abs, &st)) return -1;
+    if (S_ISDIR(st.st_mode) ? rmdir(abs) : unlink(abs)) return errno == ENOTEMPTY || errno == EEXIST ? -2 : -1;
     return 0;
 }
 int fs_list(const char *dir, fs_node **out, int max) {
+    DIR *d = opendir(dir);
+    if (!d) return 0;
     int n = 0;
-    for (int i = 0; i < FS_MAX && n < max; i++)
-        if (nodes[i].used && is_child(dir, nodes[i].path)) {
-            fs_node *x = &nodes[i];
-            int j = n++;
-            while (j > 0 && strcmp(out[j - 1]->path, x->path) > 0) { out[j] = out[j - 1]; j--; }
-            out[j] = x;
+    struct dirent *e;
+    while (n < max && (e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char p[FS_PATH];
+        if (ksnprintf(p, sizeof p, "%s%s%s", dir, strcmp(dir, "/") ? "/" : "", e->d_name) >= (int)sizeof p - 1) continue;
+        struct stat st;
+        fs_node *x = stat_node(p, &st);
+        if (!x) {                                  /* a dangling symlink: still list it */
+            x = node_for(p);
+            if (!x) continue;
+            x->used = 1; x->dir = 0; x->size = 0; x->mode = 0;
         }
+        int j = n++;
+        while (j > 0 && strcmp(out[j - 1]->path, x->path) > 0) { out[j] = out[j - 1]; j--; }
+        out[j] = x;
+    }
+    closedir(d);
     return n;
 }
-static size_t octal(const uint8_t *s, int n) {
-    size_t v = 0;
-    for (int i = 0; i < n && s[i]; i++) {
-        if (s[i] == ' ') continue;
-        if (s[i] < '0' || s[i] > '7') break;
-        v = v * 8 + (s[i] - '0');
-    }
-    return v;
-}
-int fs_load_tar(const uint8_t *p, size_t len) {
-    size_t off = 0;
-    int files = 0;
-    while (off + 512 <= len) {
-        const uint8_t *h = p + off;
-        if (!h[0]) break;
-        char name[256], abs[FS_PATH];
-        char nm[101], pre[156];
-        memcpy(nm, h, 100); nm[100] = 0;
-        memcpy(pre, h + 345, 155); pre[155] = 0;
-        if (pre[0] && !memcmp(h + 257, "ustar", 5)) ksnprintf(name, sizeof name, "%s/%s", pre, nm);
-        else kstrlcpy(name, nm, sizeof name);
-        size_t size = octal(h + 124, 12);
-        char type = (char)h[156];
-        off += 512;
-        if (off + size > len) break;
-        if (!fs_resolve(name, abs) && strcmp(abs, "/")) {
-            /* fs_resolve is relative to fs_cwd, which is "/" at boot */
-            if (type == '5') fs_mkdir_p(abs);
-            else if (type == '0' || type == 0) {
-                char par[FS_PATH];
-                fs_parent(abs, par);
-                fs_mkdir_p(par);
-                if (fs_write(abs, p + off, size)) files++;
-            }
-        }
-        off += (size + 511) & ~(size_t)511;
-    }
-    return files;
-}
 void fs_stats(int *count, size_t *bytes) {
-    int c = 0; size_t b = 0;
-    for (int i = 0; i < FS_MAX; i++) if (nodes[i].used) { c++; b += nodes[i].size; }
-    *count = c; *bytes = b;
+    struct statvfs v;
+    if (statvfs("/", &v)) { *count = 0; *bytes = 0; return; }
+    *count = (int)(v.f_files - v.f_ffree);
+    *bytes = (size_t)((uint64_t)(v.f_blocks - v.f_bfree) * v.f_frsize);
 }

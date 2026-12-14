@@ -1,0 +1,10 @@
+# SlopOS init (BusyBox init). Format: <tty>::<action>:<program>
+::sysinit:/etc/init.d/rcS
+# the serial line and the first screen get slopsh; tty1 starts SlopDE when
+# the kernel command line says "slopde"
+ttyS0::respawn:-/usr/bin/slopsh
+tty1::respawn:-/usr/bin/slopsh
+tty2::askfirst:-/bin/sh
+tty3::askfirst:-/bin/sh
+::ctrlaltdel:/sbin/reboot
+::shutdown:/etc/init.d/rcK

@@ -1,44 +1,11 @@
-/* SlopOS libk: strings, memory, a first-fit heap, formatting. */
+/* SlopOS libslop: the little runtime the slop userland shares (formatting,
+ * strings, rng). Memory and the C basics come from the C library. */
 #include "lib.h"
+#include <stdlib.h>
+#include <malloc.h>
 
-void *memset(void *d, int c, size_t n) {
-    void *r = d;
-    __asm__ volatile("rep stosb" : "+D"(d), "+c"(n) : "a"(c) : "memory");
-    return r;
-}
-void *memcpy(void *d, const void *s, size_t n) {
-    void *r = d;
-    size_t w = n >> 2, b = n & 3;
-    __asm__ volatile("rep movsl" : "+D"(d), "+S"(s), "+c"(w) :: "memory");
-    __asm__ volatile("rep movsb" : "+D"(d), "+S"(s), "+c"(b) :: "memory");
-    return r;
-}
 void memset32(uint32_t *d, uint32_t v, size_t n) {
     __asm__ volatile("rep stosl" : "+D"(d), "+c"(n) : "a"(v) : "memory");
-}
-void *memmove(void *d, const void *s, size_t n) {
-    uint8_t *a = d; const uint8_t *b = s;
-    if (a < b) memcpy(a, b, n);
-    else { a += n; b += n; while (n--) *--a = *--b; }
-    return d;
-}
-int memcmp(const void *x, const void *y, size_t n) {
-    const uint8_t *a = x, *b = y;
-    for (; n; n--, a++, b++) if (*a != *b) return *a - *b;
-    return 0;
-}
-size_t strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }
-int strcmp(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return (uint8_t)*a - (uint8_t)*b; }
-int strncmp(const char *a, const char *b, size_t n) {
-    while (n && *a && *a == *b) { a++; b++; n--; }
-    return n ? (uint8_t)*a - (uint8_t)*b : 0;
-}
-char *strchr(const char *s, int c) { for (; *s; s++) if (*s == (char)c) return (char *)s; return c ? 0 : (char *)s; }
-char *strstr(const char *h, const char *n) {
-    size_t l = strlen(n);
-    if (!l) return (char *)h;
-    for (; *h; h++) if (!strncmp(h, n, l)) return (char *)h;
-    return 0;
 }
 void kstrlcpy(char *d, const char *s, size_t n) {
     if (!n) return;
@@ -63,63 +30,23 @@ uint64_t udiv64(uint64_t n, uint32_t d) {
     return ((uint64_t)qhi << 32) | qlo;
 }
 
-/* ---------- heap: address-ordered first fit with coalescing ---------- */
-typedef struct blk { size_t size; uint32_t free; struct blk *next; uint32_t pad; } blk;
-static blk *heap_head;
-static size_t heap_total;
-
-void heap_init(uintptr_t start, uintptr_t end) {
-    start = (start + 15) & ~(uintptr_t)15;
-    heap_head = (blk *)start;
-    heap_head->size = end - start - sizeof(blk);
-    heap_head->free = 1;
-    heap_head->next = 0;
-    heap_total = heap_head->size;
-}
-void *kmalloc(size_t n) {
-    n = (n + 15) & ~(size_t)15;
-    if (!n) n = 16;
-    for (blk *b = heap_head; b; b = b->next) {
-        if (!b->free || b->size < n) continue;
-        if (b->size >= n + sizeof(blk) + 16) {
-            blk *nb = (blk *)((uint8_t *)(b + 1) + n);
-            nb->size = b->size - n - sizeof(blk);
-            nb->free = 1;
-            nb->next = b->next;
-            b->next = nb;
-            b->size = n;
-        }
-        b->free = 0;
-        return b + 1;
-    }
-    return 0;
-}
-void *kcalloc(size_t n) { void *p = kmalloc(n); if (p) memset(p, 0, n); return p; }
-void kfree(void *p) {
-    if (!p) return;
-    ((blk *)p - 1)->free = 1;
-    for (blk *b = heap_head; b;) {
-        if (b->free && b->next && b->next->free) {
-            b->size += sizeof(blk) + b->next->size;
-            b->next = b->next->next;
-        } else b = b->next;
-    }
-}
-void *krealloc(void *p, size_t n) {
-    if (!p) return kmalloc(n);
-    blk *b = (blk *)p - 1;
-    if (b->size >= n) return p;
-    void *q = kmalloc(n);
-    if (!q) return 0;
-    memcpy(q, p, b->size);
-    kfree(p);
-    return q;
-}
+/* ---------- memory: glibc's malloc, with our names ---------- */
+void *kmalloc(size_t n) { return malloc(n ? n : 1); }
+void *kcalloc(size_t n) { return calloc(1, n ? n : 1); }
+void kfree(void *p) { free(p); }
+void *krealloc(void *p, size_t n) { return realloc(p, n ? n : 1); }
 void heap_stats(size_t *total, size_t *used) {
-    size_t u = 0;
-    for (blk *b = heap_head; b; b = b->next) if (!b->free) u += b->size + sizeof(blk);
-    *total = heap_total;
-    *used = u;
+    struct mallinfo2 mi = mallinfo2();
+    *used = mi.uordblks + mi.hblkhd;
+    *total = mi.arena + mi.hblkhd;
+}
+
+/* ---------- stack depth guard (SlopScript recursion) ---------- */
+uintptr_t stack_top;
+int stack_low(void) {
+    char here;
+    if (!stack_top) return 0;
+    return stack_top - (uintptr_t)&here > 6u * 1024 * 1024;   /* the default stack is 8 MiB */
 }
 
 static uint32_t rng_state = 0x5107u;
@@ -195,14 +122,5 @@ int ksnprintf(char *buf, size_t n, const char *fmt, ...) {
     return r;
 }
 
-extern char stack_bottom[];
-uintptr_t kstack_base;                          /* bottom of the kernel stack in use (0 = the boot stack) */
-int stack_low(void) {
-    char probe;
-    uintptr_t base = kstack_base ? kstack_base : (uintptr_t)stack_bottom;
-    return (uintptr_t)&probe < base + 64 * 1024;
-}
-
-/* ---------- a little float maths (x87) for the desktop ---------- */
 float fsqrt(float x) { if (x <= 0) return 0; __asm__("fsqrt" : "+t"(x)); return x; }
 float fsin(float x) { __asm__("fsin" : "+t"(x)); return x; }

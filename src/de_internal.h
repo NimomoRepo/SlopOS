@@ -7,7 +7,7 @@
 #define TASKBAR_H 42
 
 enum { IC_TERM, IC_FILES, IC_STORE, IC_PAD, IC_PAINT, IC_MINES, IC_ABOUT, IC_BIN, IC_FOLDER,
-       IC_FILE, IC_SLOP, IC_POWER, IC_LOGOFF, IC_DOC, IC_PKG, IC_LOGO, IC_INFO, IC_PROG };
+       IC_FILE, IC_SLOP, IC_POWER, IC_LOGOFF, IC_DOC, IC_PKG, IC_LOGO, IC_INFO, IC_PROG, IC_TASKS };
 
 typedef struct win win;
 struct win {
@@ -26,7 +26,6 @@ struct win {
 };
 
 extern int scr_w, scr_h;
-extern win *term_win;
 
 win *wm_open(const char *title, int icon, int cw, int ch);
 void wm_close(win *w);
@@ -46,11 +45,20 @@ void ui_scrollbar(const gctx *g, int x, int y, int h, int content, int view, int
 int ui_scrollbar_click(int py, int y, int h, int content, int view, int scroll);
 void ui_field(const gctx *g, int x, int y, int w, int h, const char *text, int focused);
 
-void term_inject(const char *cmd);
+void term_inject(const char *cmd);            /* run a slopsh command line in a new Terminal window */
+win *term_run(const char *title, const char *cmdline);
+int term_is(win *w);
+int term_fd(win *w);
+int term_io(win *w);
+int term_reaped(win *w, int pid, int status);
+int de_blink(void);
+int app_tick(void);                            /* periodic work for apps; 1 = repaint */
 void msgbox(const char *title, const char *text);
 uint32_t de_now(void);
 
 win *app_terminal(void);
+win *app_linux_shell(void);
+void app_tasks(void);
 void app_files(const char *path);
 void app_pad(const char *path);
 void app_store(void);

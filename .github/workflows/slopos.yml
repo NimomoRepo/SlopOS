@@ -31,7 +31,8 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends nasm gcc-multilib grub-pc-bin grub-common xorriso mtools qemu-system-x86
+          sudo apt-get install -y --no-install-recommends nasm gcc-multilib grub-pc-bin grub-common xorriso mtools qemu-system-x86 \
+            flex bison bc cpio libelf-dev
 
       - name: Cache the BusyBox build
         uses: actions/cache@v4
@@ -39,7 +40,18 @@ jobs:
           path: build/linux
           key: busybox-1.36.1-${{ hashFiles('scripts/build-busybox.sh', 'scripts/busybox.config-fragment') }}
 
-      - name: Build the ISO (kernel + BusyBox userland)
+      - name: Cache the Linux kernel build
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/kernel/bzImage
+            build/kernel/bzImage.stamp
+            build/kernel/linux.config
+          key: linux-6.17-${{ hashFiles('scripts/build-linux.sh', 'scripts/linux.config-fragment') }}
+
+      - name: Build the ISO (Linux 6.17 + BusyBox + SlopDE)
+        env:
+          LINUX_CLEAN: 1
         run: make iso
 
       - name: Boot it in QEMU, run the test suite and click around SlopDE

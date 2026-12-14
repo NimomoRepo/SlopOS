@@ -1,0 +1,23 @@
+#!/bin/sh
+# SlopOS boot script: mount the virtual filesystems, name the machine,
+# bring up the network. Runs once, as PID 1's first job.
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts -o mode=620,ptmxmode=666
+mount -t tmpfs shm /dev/shm
+mount -t tmpfs tmp /tmp -o mode=1777
+mount -t tmpfs run /run -o mode=755
+hostname -F /etc/hostname
+dmesg -n 1
+[ -c /dev/rtc0 ] && hwclock -s -u 2>/dev/null
+ip link set lo up
+for nic in /sys/class/net/eth*; do
+    [ -e "$nic" ] || continue
+    nic=${nic##*/}
+    ip link set "$nic" up
+    udhcpc -b -q -S -i "$nic" -s /usr/share/udhcpc/default.script >/dev/null 2>&1
+done
+echo "SlopOS $(. /etc/os-release; echo $VERSION_ID) on Linux $(uname -r): up in $(cut -d' ' -f1 /proc/uptime)s"

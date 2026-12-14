@@ -3,14 +3,23 @@
 #include "lib.h"
 #include "console.h"
 #include "fs.h"
-#include "io.h"
 #include "timer.h"
 #include "spm.h"
 #include "slopscript.h"
 #include "de.h"
 #include "fb.h"
 #include "rtc.h"
-#include "linux.h"
+#include <unistd.h>
+#include <stdio.h>
+#include <signal.h>
+#include <fcntl.h>
+#include <sys/wait.h>
+#include <sys/stat.h>
+#include <sys/sysinfo.h>
+#include <sys/utsname.h>
+#include <termios.h>
+#include <errno.h>
+#include <stdlib.h>
 
 #define MAXARGS 32
 
@@ -63,15 +72,15 @@ static int resolve_or_complain(const char *cmd, const char *in, char *out) {
 static void cmd_help(void) {
     uint8_t c = console_get_color();
     console_set_color(0x0E); kputs("Shell:   "); console_set_color(c);
-    kputs("help clear echo color history about slopfetch mem uptime date reboot halt\n");
+    kputs("help clear echo color history about slopfetch mem uptime date reboot halt exit\n");
     console_set_color(0x0E); kputs("Files:   "); console_set_color(c);
     kputs("ls cd pwd cat write append edit rm mkdir\n");
     console_set_color(0x0E); kputs("Slop:    "); console_set_color(c);
     kputs("slop [n]   run <file.slop> [args]   spm <command>   startx\n");
     console_set_color(0x0E); kputs("Linux:   "); console_set_color(c);
-    kputs("sh   linux <cmd>   + 400 BusyBox commands (grep sed awk vi find tar ...)\n\n");
-    kputs("SlopOS runs real Linux programs: try  sh,  linux ls -la /,  uname -a,  vi\n"
-          "Pipes and redirects (| > < ;) are handed to the Linux shell.\n"
+    kputs("sh   linux <cmd>   + 400 BusyBox commands (grep sed awk vi find tar top ...)\n\n");
+    kputs("SlopOS is Linux: try  sh,  ls -la /,  uname -a,  top,  vi,  ps\n"
+          "Pipes and redirects (| > < ;) are handed to the Linux shell (BusyBox sh).\n"
           "Packages are built from source by spm:  spm list,  spm install slopsay\n"
           "Write your own SlopScript:  cat /usr/share/doc/slopscript.txt\n"
           "Keys: Tab completes, Up/Down = history, Ctrl-C stops a program, Ctrl-U clears.\n");
@@ -96,7 +105,7 @@ static void cmd_cd(int argc, char **argv) {
     if (resolve_or_complain("cd", argc > 1 ? argv[1] : "/home", dir)) return;
     fs_node *n = fs_lookup(dir);
     if (!n || !n->dir) { kprintf("cd: %s: not a directory\n", argc > 1 ? argv[1] : "/home"); return; }
-    kstrlcpy(fs_cwd, dir, FS_PATH);
+    if (fs_chdir(dir)) kprintf("cd: %s: permission denied\n", argv[1]);
 }
 static void cmd_cat(int argc, char **argv) {
     if (argc < 2) { kputs("usage: cat <file>...\n"); return; }
@@ -251,67 +260,175 @@ static void cmd_slop(int argc, char **argv) {
     while (n--)
         kprintf("> Introducing: %s %s %s\n", slop_a[rng() % N(slop_a)], slop_b[rng() % N(slop_b)], slop_c[rng() % N(slop_c)]);
 }
+static void meminfo(uint32_t *total_kb, uint32_t *avail_kb) {
+    *total_kb = *avail_kb = 0;
+    fs_node *n = fs_lookup("/proc/meminfo");
+    if (!n) return;
+    for (const char *p = n->data; *p;) {
+        uint32_t *dst = !strncmp(p, "MemTotal:", 9) ? total_kb : !strncmp(p, "MemAvailable:", 13) ? avail_kb : 0;
+        if (dst) { const char *q = p; while (*q && !kisdigit(*q)) q++; while (kisdigit(*q)) *dst = *dst * 10 + (uint32_t)(*q++ - '0'); }
+        while (*p && *p != '\n') p++;
+        if (*p) p++;
+    }
+}
 static void cmd_mem(void) {
     size_t total, used;
     int nodes; size_t bytes;
+    uint32_t mt, ma;
+    meminfo(&mt, &ma);
     heap_stats(&total, &used);
     fs_stats(&nodes, &bytes);
-    kprintf("heap:   %u KiB used of %u KiB\n", (uint32_t)(used / 1024), (uint32_t)(total / 1024));
-    kprintf("slopfs: %d nodes, %u bytes of files\n", nodes, (uint32_t)bytes);
+    kprintf("memory: %u MiB used of %u MiB (Linux)\n", (mt - ma) / 1024, mt / 1024);
+    kprintf("heap:   %u KiB used by slopsh\n", (uint32_t)(used / 1024));
+    kprintf("slopfs: %d nodes, %u KiB of files (tmpfs, in RAM)\n", nodes, (uint32_t)(bytes / 1024));
 }
 static void cmd_uptime(void) {
-    uint32_t s = timer_ms() / 1000;
+    uint32_t s = uptime_s();
     kprintf("up %u:%02u:%02u, load average: slop, slop, slop\n", s / 3600, (s / 60) % 60, s % 60);
 }
+static int count_dir(const char *d) { static fs_node *items[FS_MAX]; return fs_list(d, items, FS_MAX); }
 static void cmd_fetch(void) {
-    size_t total, used;
-    heap_stats(&total, &used);
-    fs_node *items[64];
-    int pk = fs_list("/var/spm", items, 64);
-    uint32_t s = timer_ms() / 1000;
+    uint32_t mt, ma;
+    meminfo(&mt, &ma);
+    struct utsname u;
+    uname(&u);
+    int pk = count_dir("/var/spm");
+    uint32_t s = uptime_s();
     static const char *art[] = {
         "     .-\"\"\"-.     ", "    / .===. \\    ", "    \\/ 6 6 \\/    ", "    ( \\___/ )    ",
-        " ___ooo___ooo___ ", "|  S L O P O S  |", "'---------------'", "                 " };
-    char info[8][64];
-    ksnprintf(info[0], 64, "root@slopbox");
-    ksnprintf(info[1], 64, "------------");
-    ksnprintf(info[2], 64, "OS: SlopOS %s i386", SLOPOS_VERSION);
-    ksnprintf(info[3], 64, "Kernel: slopkernel (monolithic, vibes-based)");
-    ksnprintf(info[4], 64, "Uptime: %u min %u s", s / 60, s % 60);
-    ksnprintf(info[5], 64, "Packages: %d (spm)", pk);
-    ksnprintf(info[6], 64, "Shell: slopsh");
-    ksnprintf(info[7], 64, "Memory: %uKiB / %uKiB", (uint32_t)(used / 1024), (uint32_t)(total / 1024));
+        " ___ooo___ooo___ ", "|  S L O P O S  |", "'---------------'", "                 ", "                 " };
+    char info[9][80];
+    ksnprintf(info[0], 80, "%s@%s", getenv("USER") ? getenv("USER") : "root", u.nodename);
+    ksnprintf(info[1], 80, "------------");
+    ksnprintf(info[2], 80, "OS: SlopOS %s (Linux distribution) %s", SLOPOS_VERSION, u.machine);
+    ksnprintf(info[3], 80, "Kernel: Linux %s", u.release);
+    ksnprintf(info[4], 80, "Uptime: %u min %u s", s / 60, s % 60);
+    ksnprintf(info[5], 80, "Packages: %d (spm), %d (busybox)", pk, count_dir("/bin") + count_dir("/sbin") + count_dir("/usr/bin") + count_dir("/usr/sbin"));
+    ksnprintf(info[6], 80, "Shell: slopsh");
+    ksnprintf(info[7], 80, "DE: SlopDE");
+    ksnprintf(info[8], 80, "Memory: %uMiB / %uMiB", (mt - ma) / 1024, mt / 1024);
     uint8_t c = console_get_color();
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 9; i++) {
         console_set_color(0x0A); kputs(art[i]); kputs("  ");
-        console_set_color(i == 0 ? 0x0E : 0x0F); kputs(info[i]); kputc('\n');
+        console_set_color(i == 0 ? 0x0E : 0x0F); kputs(info[i]); console_set_color(c); kputc('\n');
     }
-    console_set_color(c);
 }
+static int run_argv(char *const argv[]);
 static void cmd_reboot(void) {
     kputs("rebooting. the slop will return.\n");
-    for (int i = 0; i < 100000 && (inb(0x64) & 2); i++) {}
-    outb(0x64, 0xFE);
-    for (;;) __asm__ volatile("cli; hlt");
+    char *v[] = { "/sbin/reboot", 0 };
+    run_argv(v);
 }
 void system_poweroff(void) {
-    outw(0x604, 0x2000);   /* QEMU */
-    outw(0xB004, 0x2000);  /* Bochs, old QEMU */
-    outw(0x4004, 0x3400);  /* VirtualBox */
-    for (;;) __asm__ volatile("cli; hlt");
+    char *v[] = { "/sbin/poweroff", 0 };
+    run_argv(v);
 }
 static void cmd_halt(void) {
     kputs("It is now safe to turn off your computer.\n");
-    if (de_active) de_poweroff();
     console_flush();
     system_poweroff();
 }
 
 static int last_status;
+static int job_control;
+/* run a program in the foreground and wait for it: its own process group
+ * gets the terminal (so Ctrl-C and Ctrl-Z go to it), we get it back after */
+static int run_argv(char *const argv[]) {
+    console_raw(0);
+    console_flush();
+    pid_t pid = fork();
+    if (pid < 0) { console_raw(1); kputs("slopsh: can't fork\n"); return 127; }
+    if (pid == 0) {
+        if (job_control) { setpgid(0, 0); tcsetpgrp(0, getpid()); }
+        signal(SIGINT, SIG_DFL); signal(SIGQUIT, SIG_DFL); signal(SIGTSTP, SIG_DFL);
+        signal(SIGTTOU, SIG_DFL); signal(SIGTTIN, SIG_DFL); signal(SIGPIPE, SIG_DFL);
+        execv(argv[0], argv);
+        dprintf(2, "slopsh: %s: %s\n", argv[0], strerror(errno));
+        _exit(127);
+    }
+    if (job_control) { setpgid(pid, pid); tcsetpgrp(0, pid); }
+    int st = 0;
+    for (;;) {
+        pid_t r = waitpid(pid, &st, WUNTRACED);
+        if (r < 0) { st = 127 << 8; break; }
+        if (WIFSTOPPED(st)) {                     /* Ctrl-Z: slopsh has no jobs, so keep it running */
+            dprintf(1, "\r\nslopsh: no job control here, resuming %s\r\n", argv[0]);
+            kill(job_control ? -pid : pid, SIGCONT);
+            continue;
+        }
+        break;
+    }
+    if (job_control) tcsetpgrp(0, getpgrp());
+    console_raw(1);
+    if (WIFSIGNALED(st)) {
+        int sig = WTERMSIG(st);
+        const char *m = sig == SIGSEGV ? "Segmentation fault" : sig == SIGKILL ? "Killed" : sig == SIGILL ? "Illegal instruction"
+                      : sig == SIGFPE ? "Floating point exception" : sig == SIGABRT ? "Aborted" : sig == SIGTERM ? "Terminated"
+                      : sig == SIGBUS ? "Bus error" : 0;
+        if (m) kprintf("%s\n", m);
+        else if (sig == SIGINT) kputc('\n');
+        return 128 + sig;
+    }
+    return WEXITSTATUS(st);
+}
+static int has_sh(void) { return access("/bin/sh", X_OK) == 0; }
+static int run_sh(const char *cmdline) {
+    char *v[] = { "/bin/sh", "-c", (char *)cmdline, 0 };
+    return run_argv(v);
+}
+/* is this file a SlopScript program? (not ELF, not another interpreter's
+ * script). Only peeks at the start: executables can be big. */
+static int is_slop_path(const char *path) {
+    char head[128];
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); return 0; }
+    ssize_t n = read(fd, head, sizeof head - 1);
+    close(fd);
+    if (n < 0) return 0;
+    head[n] = 0;
+    if (n >= 4 && !memcmp(head, "\x7f" "ELF", 4)) return 0;
+    if (n >= 2 && head[0] == '#' && head[1] == '!') {
+        char *nl = strchr(head, '\n');
+        if (nl) *nl = 0;
+        return strstr(head, "slopscript") != 0;
+    }
+    return 1;
+}
+/* find a command in $PATH; 0 if none */
+static int find_cmd(const char *c, char *out) {
+    if (strchr(c, '/')) return !fs_resolve(c, out) && access(out, F_OK) == 0;
+    const char *path = getenv("PATH");
+    if (!path) path = "/usr/local/bin:/bin:/sbin:/usr/bin:/usr/sbin";
+    while (*path) {
+        const char *e = strchr(path, ':');
+        size_t l = e ? (size_t)(e - path) : strlen(path);
+        if (l && l + strlen(c) + 2 < FS_PATH) {
+            memcpy(out, path, l);
+            ksnprintf(out + l, FS_PATH - l, "/%s", c);
+            struct stat st;
+            if (!stat(out, &st) && S_ISREG(st.st_mode) && (st.st_mode & 0111)) return 1;
+        }
+        if (!e) break;
+        path = e + 1;
+    }
+    return 0;
+}
 static int run_file(const char *path, int argc, char **argv) {
+    struct stat st;
+    if (stat(path, &st) || S_ISDIR(st.st_mode)) return -1;
+    if (!is_slop_path(path)) {
+        char *v[34];
+        int k = 0;
+        v[k++] = (char *)path;
+        for (int i = 1; i < argc && k < 33; i++) v[k++] = argv[i];
+        v[k] = 0;
+        last_status = run_argv(v);
+        return 0;
+    }
     fs_node *n = fs_lookup(path);
-    if (!n || n->dir) return -1;
-    if (linux_is_elf(path)) { last_status = linux_run(path, argc, argv); return 0; }
+    if (!n) return -1;
     char err[200];
     char *linked = slop_link(n->data, err, sizeof err);
     if (!linked) { kprintf("%s: %s\n", fs_basename(path), err); return 1; }
@@ -348,69 +465,64 @@ static void cmd_date(void) {
     kprintf("%d %s %d  %02d:%02d:%02d UTC (slop standard time)\n", t.day, mon[(t.month + 11) % 12], t.year, t.hour, t.min, t.sec);
 }
 static void cmd_startx(void) {
-    if (de_active) { kputs("startx: SlopDE is already running. you're in it.\n"); return; }
-    if (!fb_ok) {
-        kputs("startx: SlopDE needs a graphics framebuffer.\n"
+    if (getenv("SLOPDE")) { kputs("startx: SlopDE is already running. you're in it.\n"); return; }
+    if (access("/dev/fb0", R_OK | W_OK)) {
+        kputs("startx: SlopDE needs a graphics framebuffer (/dev/fb0).\n"
               "        boot the ISO's \"SlopDE\" entry (QEMU's -kernel boot is text-only).\n");
         return;
     }
-    de_start();
+    char *v[] = { "/usr/bin/slopde", 0 };
+    last_status = run_argv(v);
 }
 
 static const char *builtins_list[] = { "help", "clear", "echo", "ls", "cd", "pwd", "cat", "write", "append", "edit",
     "rm", "mkdir", "spm", "slop", "color", "mem", "uptime", "date", "slopfetch", "history", "about", "reboot",
-    "halt", "run", "startx", "linux", 0 };
+    "halt", "run", "startx", "linux", "exit", "logout", 0 };
 static void shell_exec_inner(char *line);
 void shell_exec(char *line) {
     shell_busy = 1;
     shell_exec_inner(line);
     shell_busy = 0;
 }
+static int is_builtin(const char *c) {
+    for (int i = 0; builtins_list[i]; i++) if (!strcmp(c, builtins_list[i])) return 1;
+    return 0;
+}
+static int want_exit;
 static void shell_exec_inner(char *line) {
-    char copy[256];
+    char copy[1024];
     kstrlcpy(copy, line, sizeof copy);
-    char *argv[MAXARGS];
+    char *argv[MAXARGS + 1];
     int argc = parse_args(copy, argv);
+    argv[argc] = 0;
     if (!argc) return;
     const char *c = argv[0];
-    int has_bb = fs_lookup("/bin/busybox") != 0;
-    int forced = !strcmp(c, "linux") && argc > 1;
-    int slopsh_cmd = 0;
-    for (int i = 0; builtins_list[i]; i++) if (!strcmp(c, builtins_list[i])) slopsh_cmd = 1;
-    static const char *const own[] = { "write", "append", "spm", "run", "edit", "slop", 0 };
+    if (c[0] == '#') return;
+    kstrlcpy(history[hist_n % HIST], line, sizeof history[0]);
+    hist_n++;
+    int sh = has_sh();
+    int forced = !strcmp(c, "linux");
+    static const char *const own[] = { "write", "append", "spm", "run", "edit", "slop", "startx", "exit", "logout", 0 };
     int is_own = 0;
     for (int i = 0; own[i]; i++) if (!strcmp(c, own[i])) is_own = 1;
-    int linux_cmd = 0;
-    if (!slopsh_cmd && c[0] != '#') {
-        char p[FS_PATH];
-        if (strchr(c, '/')) linux_cmd = !fs_resolve(c, p) && linux_is_elf(p);
-        else { ksnprintf(p, sizeof p, "/bin/%s", c); linux_cmd = fs_lookup(p) ? linux_is_elf(p) : (linux_is_applet(c) || !strcmp(c, "bash")); }
-    }
+    char p[FS_PATH];
     int flagged = 0;                            /* "ls -la", "rm -rf x": the user wants the Linux one */
-    if (slopsh_cmd && !is_own && linux_is_applet(c))
+    if (is_builtin(c) && !is_own && find_cmd(c, p))
         for (int i = 1; i < argc; i++) if (argv[i][0] == '-' && argv[i][1]) flagged = 1;
-    if (has_bb && c[0] != '#' && (forced || linux_cmd || flagged || (!is_own && needs_sh(line)))) {
-        /* hand the whole line to the Linux shell, so quotes, globs, pipes and $vars behave like Linux */
-        kstrlcpy(history[hist_n % HIST], line, sizeof history[0]);
-        hist_n++;
+    if (sh && !is_own && (forced || flagged || needs_sh(line))) {
         const char *rest = line;
         while (*rest == ' ') rest++;
-        if (forced) { rest += 5; while (*rest == ' ') rest++; }
-        static char *shv[4];
-        int interactive_sh = (!strcmp(c, "sh") || !strcmp(c, "bash") || !strcmp(c, "ash")) && argc == 1;
-        shv[0] = "sh"; shv[1] = "-c"; shv[2] = (char *)rest; shv[3] = 0;
-        if (interactive_sh) { shv[1] = 0; last_status = linux_run("/bin/sh", 1, shv); }
-        else last_status = linux_run("/bin/sh", 3, shv);
+        if (forced) {
+            rest += 5;
+            while (*rest == ' ') rest++;
+            if (!*rest) { kputs("usage: linux <command> [args...]   runs the Linux (BusyBox) version, e.g. linux ls -la\n"); return; }
+        }
+        last_status = run_sh(rest);
         return;
     }
-    if (c[0] != '#') {
-        kstrlcpy(history[hist_n % HIST], line, sizeof history[0]);
-        hist_n++;
-    }
-    if (c[0] == '#') return;
     if (!strcmp(c, "help")) cmd_help();
     else if (!strcmp(c, "clear")) console_clear();
-    else if (!strcmp(c, "echo")) { char t[256]; join(t, sizeof t, argc, argv, 1); kprintf("%s\n", t); }
+    else if (!strcmp(c, "echo")) { char t[1024]; join(t, sizeof t, argc, argv, 1); kprintf("%s\n", t); }
     else if (!strcmp(c, "ls")) cmd_ls(argc, argv);
     else if (!strcmp(c, "cd")) cmd_cd(argc, argv);
     else if (!strcmp(c, "pwd")) kprintf("%s\n", fs_cwd);
@@ -420,7 +532,7 @@ static void shell_exec_inner(char *line) {
     else if (!strcmp(c, "edit")) cmd_edit(argc, argv);
     else if (!strcmp(c, "rm")) cmd_rm(argc, argv);
     else if (!strcmp(c, "mkdir")) cmd_mkdir(argc, argv);
-    else if (!strcmp(c, "spm")) spm_main(argc, argv);
+    else if (!strcmp(c, "spm")) last_status = spm_main(argc, argv);
     else if (!strcmp(c, "slop")) cmd_slop(argc, argv);
     else if (!strcmp(c, "color")) { console_set_color((uint8_t)(console_get_color() % 15 + 1)); kputs("New colour, same slop.\n"); }
     else if (!strcmp(c, "mem")) cmd_mem();
@@ -430,44 +542,36 @@ static void shell_exec_inner(char *line) {
         int start = hist_n > HIST ? hist_n - HIST : 0;
         for (int i = start; i < hist_n; i++) kprintf("%3d  %s\n", i + 1, history[i % HIST]);
     }
-    else if (!strcmp(c, "about")) kputs("SlopOS " SLOPOS_VERSION ": a hobby x86 OS with its own shell, filesystem,\n"
+    else if (!strcmp(c, "about")) kputs("SlopOS " SLOPOS_VERSION ": a Linux distribution with its own desktop (SlopDE), shell,\n"
                                          "language (SlopScript) and source-based package manager (spm).\n");
     else if (!strcmp(c, "date")) cmd_date();
     else if (!strcmp(c, "startx")) cmd_startx();
     else if (!strcmp(c, "reboot")) cmd_reboot();
-    else if (!strcmp(c, "halt")) cmd_halt();
-    else if (!strcmp(c, "linux")) {
-        if (argc < 2) { kputs("usage: linux <command> [args...]   runs the Linux (BusyBox) version, e.g. linux ls -la\n"); return; }
-        char p[FS_PATH];
-        if (strchr(argv[1], '/')) { if (resolve_or_complain("linux", argv[1], p)) return; }
-        else ksnprintf(p, sizeof p, "/bin/%s", argv[1]);
-        if (!fs_lookup(p) && !linux_is_applet(argv[1])) { kprintf("linux: %s: no such program or BusyBox applet\n", argv[1]); return; }
-        if (fs_lookup(p) && !linux_is_elf(p)) { kprintf("linux: %s is not a Linux program\n", argv[1]); return; }
-        last_status = linux_run(p, argc - 1, argv + 1);
+    else if (!strcmp(c, "halt") || !strcmp(c, "poweroff")) cmd_halt();
+    else if (!strcmp(c, "exit") || !strcmp(c, "logout")) {
+        want_exit = 1;
+        if (argc > 1) { last_status = 0; for (const char *q = argv[1]; kisdigit(*q); q++) last_status = last_status * 10 + (*q - '0'); }
     }
+    else if (!strcmp(c, "linux")) kputs("usage: linux <command> [args...]   runs the Linux (BusyBox) version, e.g. linux ls -la\n");
     else if (!strcmp(c, "run")) {
         if (argc < 2) { kputs("usage: run <file.slop> [args...]\n"); return; }
-        char p[FS_PATH];
         if (resolve_or_complain("run", argv[1], p)) return;
         if (run_file(p, argc - 1, argv + 1) < 0) kprintf("run: %s: no such file\n", argv[1]);
+    } else if (find_cmd(c, p)) {
+        struct stat st;
+        if (!stat(p, &st) && S_ISDIR(st.st_mode)) { kprintf("slopsh: %s: is a directory\n", c); return; }
+        if (is_slop_path(p)) { last_status = run_file(p, argc, argv); return; }
+        if (sh && !strchr(c, '/')) { last_status = run_sh(line); return; }   /* quotes, globs and $vars, Linux-style */
+        run_file(p, argc, argv);
     } else {
-        char p[FS_PATH];
-        if (strchr(c, '/')) { if (resolve_or_complain(c, c, p)) return; }
-        else ksnprintf(p, sizeof p, "/bin/%s", c);
-        if (run_file(p, argc, argv) >= 0) return;
-        if (!strchr(c, '/') && (linux_is_applet(c) || !strcmp(c, "bash"))) { last_status = linux_run(p, argc, argv); return; }
-        {
-            kprintf("slopsh: command not found: %s", c);
-            {
-                char port[FS_PATH];
-                ksnprintf(port, sizeof port, "/usr/ports/%s", c);
-                if (!strchr(c, '/') && fs_lookup(port)) kprintf(" (try: spm install %s)", c);
-            }
-            kputc('\n');
-        }
+        kprintf("slopsh: command not found: %s", c);
+        char port[FS_PATH];
+        ksnprintf(port, sizeof port, "/usr/ports/%s", c);
+        if (!strchr(c, '/') && fs_lookup(port)) kprintf(" (try: spm install %s)", c);
+        kputc('\n');
+        last_status = 127;
     }
 }
-
 
 static void prompt(void) {
     uint8_t c = console_get_color();
@@ -491,17 +595,11 @@ static int complete(const char *line, int ws, char cand[][64], int max) {
     static const char *spm_cmds[] = { "list", "search", "info", "install", "reinstall", "remove", "installed", "new", "build", 0 };
     if (first) {
         for (int i = 0; builtins_list[i]; i++) if (!strncmp(builtins_list[i], word, wl)) n = add_cand(cand, n, max, builtins_list[i]);
-        static fs_node *items[64];
-        int k = fs_list("/bin", items, 64);
-        for (int i = 0; i < k; i++) { const char *b = fs_basename(items[i]->path); if (!strncmp(b, word, wl)) n = add_cand(cand, n, max, b); }
-        fs_node *al = wl ? fs_lookup("/usr/share/busybox/applets") : 0;
-        for (const char *q = al ? al->data : ""; *q && n < max;) {
-            const char *e = strchr(q, '\n');
-            size_t l = e ? (size_t)(e - q) : strlen(q);
-            char nm[64];
-            if (l < sizeof nm && l >= wl && !strncmp(q, word, wl)) { memcpy(nm, q, l); nm[l] = 0; n = add_cand(cand, n, max, nm); }
-            if (!e) break;
-            q = e + 1;
+        static const char *dirs[] = { "/usr/local/bin", "/bin", "/usr/bin", "/sbin", "/usr/sbin", 0 };
+        static fs_node *items[FS_MAX];
+        for (int d = 0; dirs[d] && n < max; d++) {
+            int k = fs_list(dirs[d], items, FS_MAX);
+            for (int i = 0; i < k; i++) { const char *b = fs_basename(items[i]->path); if (!strncmp(b, word, wl)) n = add_cand(cand, n, max, b); }
         }
         return n;
     }
@@ -541,12 +639,80 @@ static int complete(const char *line, int ws, char cand[][64], int max) {
     return n;
 }
 
-void shell_run(void) {
-    char line[256];
+static void motd(void) {
+    fs_node *m = fs_lookup("/etc/motd");
+    if (m && m->size) {
+        uint8_t c = console_get_color();
+        console_set_color(0x0A);
+        kputs(m->data);
+        console_set_color(c);
+    }
+}
+static int interactive(void) {
+    char line[1024];
     static const rl_opts opts = { 1, complete, prompt };
     for (;;) {
         prompt();
-        if (console_readline_ex(line, sizeof line, &opts) < 0) continue;
+        int r = console_readline_ex(line, sizeof line, &opts);
+        if (r == -2) { kputs("logout\n"); break; }
+        if (r < 0) continue;
         shell_exec(line);
+        if (want_exit) break;
     }
+    return last_status;
+}
+static int boot_wants_desktop(void) {
+    fs_node *c = fs_lookup("/proc/cmdline");
+    char *tty = ttyname(0);
+    return c && strstr(c->data, "slopde") && tty && !strcmp(tty, "/dev/tty1") && !getenv("SLOPDE");
+}
+int shell_main(int argc, char **argv) {
+    int login = argv[0][0] == '-' || (argc > 1 && !strcmp(argv[1], "--login"));
+    console_init();
+    job_control = console_is_tty() && tcgetpgrp(0) == getpgrp();
+    signal(SIGTTOU, SIG_IGN); signal(SIGTTIN, SIG_IGN); signal(SIGTSTP, SIG_IGN);
+    if (console_is_tty()) { signal(SIGINT, SIG_IGN); signal(SIGQUIT, SIG_IGN); }
+    if (argc > 2 && !strcmp(argv[1], "-c")) {
+        char line[1024];
+        kstrlcpy(line, argv[2], sizeof line);
+        shell_exec(line);
+        return last_status;
+    }
+    if (argc > 1 && argv[1][0] != '-') {            /* slopsh script.sh: one command per line */
+        char p[FS_PATH];
+        fs_node *n = fs_resolve(argv[1], p) ? 0 : fs_lookup(p);
+        if (!n || n->dir) { kprintf("slopsh: %s: no such file\n", argv[1]); return 127; }
+        char *text = kstrdup(n->data);
+        for (char *s = text; s && *s && !want_exit;) {
+            char *e = strchr(s, '\n');
+            if (e) *e = 0;
+            char line[1024];
+            kstrlcpy(line, s, sizeof line);
+            shell_exec(line);
+            s = e ? e + 1 : 0;
+        }
+        kfree(text);
+        return last_status;
+    }
+    if (login) {
+        if (!getenv("HOME") || !strcmp(getenv("HOME"), "/")) setenv("HOME", "/home", 1);
+        setenv("PATH", "/usr/local/bin:/bin:/sbin:/usr/bin:/usr/sbin", 1);
+        if (!getenv("USER")) setenv("USER", "root", 1);
+        if (!getenv("TERM")) setenv("TERM", "linux", 1);
+        setenv("SHELL", "/usr/bin/slopsh", 1);
+        setenv("ENV", "/etc/shrc", 1);
+        const char *home = getenv("HOME");
+        if (!fs_chdir(home)) {}
+        if (boot_wants_desktop()) { cmd_startx(); console_clear(); }
+        logo();
+        kputc('\n');
+        motd();
+        kputc('\n');
+    } else if (console_is_tty() && getenv("SLOPDE")) {
+        logo();
+        kputc('\n');
+        motd();
+        kputc('\n');
+    }
+    return interactive();
 }

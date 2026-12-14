@@ -1,0 +1,5 @@
+#!/bin/sh
+# SlopOS shutdown: say goodbye, flush, unmount.
+echo "SlopOS: shutting down. the slop will return."
+sync
+umount -a -r 2>/dev/null

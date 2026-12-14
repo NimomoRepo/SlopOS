@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Boot a SlopOS image in QEMU and drive slopsh over the serial port.
 
-usage: run_tests.py <slopos.iso>          (or --kernel <elf> --initrd <tar>)
+usage: run_tests.py <slopos.iso>          (or --kernel <bzImage> --initrd <initramfs.gz>)
+Also boots SlopOS Classic (the frozen from-scratch kernel) for a smoke test.
 """
 import os, re, select, subprocess, sys, time
 
@@ -15,6 +16,7 @@ class Slop:
         self.p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.buf = ""
         self.log = []
+        self.raw = ""                   # an escape sequence cut in half by a read
 
     def read(self, timeout):
         r, _, _ = select.select([self.p.stdout], [], [], timeout)
@@ -23,7 +25,13 @@ class Slop:
         data = os.read(self.p.stdout.fileno(), 65536)
         if not data:
             return False
-        text = ANSI.sub("", data.decode("latin-1")).replace("\r", "")
+        raw = self.raw + data.decode("latin-1")
+        cut = raw.rfind("\x1b")
+        if cut >= 0 and not ANSI.match(raw, cut) and len(raw) - cut < 16:
+            raw, self.raw = raw[:cut], raw[cut:]       # wait for the rest of it
+        else:
+            self.raw = ""
+        text = ANSI.sub("", raw).replace("\r", "")
         self.buf += text
         self.log.append(text)
         return True
@@ -56,9 +64,12 @@ class Slop:
 
 def main():
     if sys.argv[1] == "--kernel":
-        qemu = ["qemu-system-i386", "-m", "128", "-kernel", sys.argv[2], "-initrd", sys.argv[4]]
+        qemu = ["qemu-system-i386", "-m", "256", "-kernel", sys.argv[2], "-initrd", sys.argv[4],
+                "-append", "console=tty1 console=ttyS0 quiet"]
+        build = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[2])))
     else:
-        qemu = ["qemu-system-i386", "-m", "128", "-cdrom", sys.argv[1], "-boot", "d"]
+        qemu = ["qemu-system-i386", "-m", "256", "-cdrom", sys.argv[1], "-boot", "d"]
+        build = os.path.dirname(os.path.abspath(sys.argv[1]))
     qemu += ["-display", "none", "-serial", "stdio", "-monitor", "none", "-no-reboot"]
     s = Slop(qemu)
     passed, failed = 0, []
@@ -86,8 +97,8 @@ def main():
 
     try:
         check("boots to a prompt", s.wait_for(PROMPT, 60), s.buf[-3000:])
-        check("initrd unpacked", "unpacked" in s.buf and "files from the initrd" in s.buf)
-        check("timer calibrated", "calibrated" in s.buf)
+        check("Linux booted and ran the boot script", re.search(r"SlopOS [\d.]+ on Linux \S+-slop: up in", s.buf) is not None, s.buf[-2000:])
+        check("motd shown", "the Linux distribution nobody asked for" in s.buf)
 
         print("shell")
         expect("help", "spm <command>", "slopfetch")
@@ -137,13 +148,15 @@ def main():
         expect("spm install slopsay", "already installed")
         expect("slopsay moo", "< moo >", "ooo___ooo")
         expect("spm installed", "libascii", "libslop", "slopsay")
-        expect("ls /bin", "slopsay")
+        expect("ls /usr/local/bin", "slopsay")
+        expect("head -1 /usr/local/bin/slopsay", "#!/usr/bin/slopscript")
+        expect("sh -c 'slopsay from-sh | head -2'", "< from-sh >")              # a real executable, via the kernel
         expect("ls /lib", "libascii.slop", "libslop.slop")
         expect("spm remove libslop", "needed by libascii")
         expect("spm remove slopsay", "removed slopsay")
         expect("slopsay", "command not found", "try: spm install slopsay")
         expect("spm reinstall libslop", "Building libslop", "1 package(s)")
-        out = expect("spm install hello fizzbuzz guess fortune primes calc snake rot13 slopgen matrix wc todo",
+        out = expect("spm install hello fizzbuzz guess fortune primes calc snake rot13 slopgen matrix slopwc todo",
                      "Building snake", "Building todo", nowant=("error", "failed"), timeout=120)
         check("every port builds", out.count("built and installed") == 12, out)
         expect("slopfetch", "Packages: 14")
@@ -158,7 +171,7 @@ def main():
         expect("fortune", nowant=("error",))
         expect("slopgen 3", "We must")
         motd = open(os.path.join(os.path.dirname(__file__), "..", "rootfs", "etc", "motd")).read()
-        expect("wc /etc/motd", f"{motd.count(chr(10))} lines", f"{len(motd)} chars")
+        expect("slopwc /etc/motd", f"{motd.count(chr(10))} lines", f"{len(motd)} chars")
         expect("todo", "nothing to do")
         expect("todo add buy more slop", "added: buy more slop")
         expect("todo add ship it")
@@ -222,7 +235,7 @@ def main():
         script("mknest.slop", 'writefile("/home/nest.slop", "print " + "(" * 300 + "1" + ")" * 300)')
         expect("run nest.slop", "nested too deeply")
         script("mkrec.slop", 'writefile("/home/rec.slop", "func f(n)" + " if 1 then" * 150 + " return f(n + 1)" + " end" * 150 + " end f(0)")')
-        expect("run rec.slop", "nested", "slop")
+        expect("run rec.slop", "rec.slop:1:", "the slop stack overflowed")
         script("gc.slop", 'let s = ""\nlet keep = "kept"\nfor i = 1 to 30000 do s = "x" * 200 + str(i) end\n'
                'print sub(s, 200, 10), keep', "30000 kept", nowant=("memory",), timeout=120)
         s.cmd("write /home/loop.slop while true do end")
@@ -238,7 +251,7 @@ def main():
 
         print("your own port")
         expect("spm new myapp", "created port /home/ports/myapp")
-        expect("spm build /home/ports/myapp", "Building myapp", "installed /bin/myapp")
+        expect("spm build /home/ports/myapp", "Building myapp", "installed /usr/local/bin/myapp")
         expect("myapp", "## MYAPP ##", "Hello from my own package!")
         s.cmd("write /home/ports/myapp/main.slop print (")
         expect("spm build /home/ports/myapp", "build failed", "nothing was slopped")
@@ -246,9 +259,21 @@ def main():
         s.cmd("write /home/ports/myapp/main.slop use libnope")
         expect("spm build /home/ports/myapp", "library 'libnope' is not installed")
 
-        print("linux (BusyBox, static i386)")
-        expect("uname -a", "Linux slopbox 6.6.6-slop", "i686")
-        expect("linux cat /proc/version", "SlopOS " + VERSION)
+        print("linux")
+        expect("uname -a", "Linux slopbox", "-slop", "i686")
+        expect("cat /proc/version", "Linux version", "-slop")
+        expect("cat /etc/os-release", 'PRETTY_NAME="SlopOS ' + VERSION)
+        expect("linux ls /", "bin", "proc", "usr")
+        expect("ps", "init", "/usr/bin/slopsh")
+        expect("mount", "proc on /proc type proc", "devpts on /dev/pts", "on /tmp type tmpfs")
+        expect("free -m", "Mem:")
+        expect("df -h /tmp", "/tmp")
+        expect("dmesg | grep -c 'Linux version'", "1")
+        expect("ls /dev/input", "event")
+        expect("slopscript /home/examples/fib.slop 10", "fib(10) = 55")
+        expect("sh -c 'ip -4 addr show lo'", "127.0.0.1")
+        s.cmd("sleep 1")
+        expect("sh -c 'ip -4 addr show eth0; ip route'", "inet 10.0.2.15", "default via 10.0.2.2")   # DHCP from QEMU
         expect("echo slop | tr a-z A-Z", "SLOP")
         expect("sh -c 'for i in 1 2 3; do echo n$i; done'", "n1", "n2", "n3")
         expect("seq 10 | awk '{s+=$1} END {print s}'", "55")
@@ -281,6 +306,8 @@ def main():
         for i in range(0, len(elf), 16):
             s.cmd("printf '" + "".join(f"\\{b:03o}" for b in elf[i:i + 16]) + "' >> /tmp/crash")
         expect("wc -c < /tmp/crash", "89")
+        expect("/tmp/crash", "Permission denied")                       # not executable yet: Linux says no
+        s.cmd("chmod +x /tmp/crash")
         expect("/tmp/crash", "Segmentation fault")
         expect("echo still alive", "still alive")
         expect("uname", "Linux")
@@ -294,8 +321,9 @@ def main():
         s.buf = ""; s.send("exit\r")
         check("exit leaves sh", s.wait_for(PROMPT, 10), s.buf[-200:])
         s.buf = ""; s.send("sh -c 'while :; do :; done'\r"); time.sleep(1.5); s.send("\x03")
-        check("Ctrl-C stops a busy loop (timer interrupt)", s.wait_for(PROMPT, 10), s.buf[-200:])
+        check("Ctrl-C stops a busy loop", s.wait_for(PROMPT, 10), s.buf[-200:])
         expect("sh -c 'while :; do :; done & sleep 1; echo slept; kill $!; wait; echo killed'", "slept", "killed")   # preemption
+        expect("sh -c 'cat /proc/1/stat' | cut -d' ' -f3", "S")                 # init sleeps (no busy-looping PID 1)
 
         print("memory")
         before = re.search(r"heap:\s+(\d+)", s.cmd("mem"))
@@ -306,6 +334,7 @@ def main():
               f"before={before and before.group(1)} after={after and after.group(1)}")
 
         print("shutdown")
+        expect("sync; echo synced", "synced")
         s.buf = ""; s.send("halt\r")
         try:
             s.p.wait(15)
@@ -317,6 +346,25 @@ def main():
             s.p.kill()
         with open(os.environ.get("SLOP_LOG", "/tmp/slopos-test.log"), "w") as f:
             f.write("".join(s.log))
+
+    print("classic (the from-scratch slopkernel)")
+    ck, ci = os.path.join(build, "classic", "slopos.elf"), os.path.join(build, "classic", "initrd.tar")
+    if os.path.exists(ck):
+        c = Slop(["qemu-system-i386", "-m", "128", "-kernel", ck, "-initrd", ci, "-display", "none",
+                  "-serial", "stdio", "-monitor", "none", "-no-reboot"])
+        try:
+            check("classic boots to a prompt", c.wait_for(PROMPT, 60), c.buf[-1500:])
+            try:
+                out = c.cmd("slopfetch")
+                check("classic: slopfetch says slopkernel", "slopkernel" in out, out)
+                out = c.cmd("run examples/fib.slop 12")
+                check("classic: SlopScript runs", "fib(12) = 144" in out, out)
+            except TimeoutError as e:
+                check("classic: shell works", False, str(e))
+        finally:
+            c.p.kill()
+    else:
+        check("classic kernel was built", False, ck)
 
     print(f"\n{passed} passed, {len(failed)} failed")
     if failed:

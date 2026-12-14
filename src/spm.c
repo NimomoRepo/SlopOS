@@ -6,9 +6,11 @@
 #include "fs.h"
 #include "slopscript.h"
 #include "timer.h"
+#include <sys/stat.h>
 
 #define PORTS "/usr/ports"
 #define DB    "/var/spm"
+#define BINDIR "/usr/local/bin"
 #define MAXPKG 64
 #define SPM_SLOPC_VERSION "0.4"
 
@@ -256,8 +258,22 @@ static int build(port *p, int force) {
 
     char dest[FS_PATH];
     if (!strcmp(p->type, "lib")) ksnprintf(dest, sizeof dest, "/lib/%s.slop", p->name);
-    else ksnprintf(dest, sizeof dest, "/bin/%s", p->name);
-    fs_node *out = fs_write(dest, linked, strlen(linked));
+    else ksnprintf(dest, sizeof dest, BINDIR "/%s", p->name);
+    fs_node *out;
+    if (!strcmp(p->type, "lib")) out = fs_write(dest, linked, strlen(linked));
+    else {
+        /* a real Linux executable: the kernel runs it through the SlopScript interpreter */
+        size_t l = strlen(linked);
+        char *exe = kmalloc(l + 32);
+        out = 0;
+        if (exe) {
+            ksnprintf(exe, 32, "#!/usr/bin/slopscript\n");
+            memcpy(exe + strlen(exe), linked, l + 1);
+            out = fs_write(dest, exe, strlen(exe));
+            kfree(exe);
+            if (out) chmod(dest, 0755);
+        }
+    }
     kfree(linked);
     if (!out) { fail("could not write %s%s", dest, ""); return -1; }
     step("installed %s%s", dest, "");
@@ -382,7 +398,7 @@ static int cmd_new(const char *name) {
 }
 
 int spm_main(int argc, char **argv) {
-    fs_mkdir_p(DB); fs_mkdir_p("/bin"); fs_mkdir_p("/lib");
+    fs_mkdir_p(DB); fs_mkdir_p(BINDIR); fs_mkdir_p("/lib");
     quiet_delays = 0;
     if (argc > 1 && !strcmp(argv[1], "-f")) { quiet_delays = 1; argc--; argv++; }
     const char *c = argc > 1 ? argv[1] : "help";

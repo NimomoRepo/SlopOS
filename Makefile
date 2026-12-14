@@ -1,76 +1,117 @@
+# SlopOS: a Linux distribution. The Linux kernel and BusyBox are built from
+# upstream source; everything slop (slopsh, SlopDE, spm, SlopScript) is ours,
+# in src/. classic/ is the original from-scratch kernel, frozen at v0.4 and
+# shipped as a second boot entry.
 CC      := gcc
-AS      := nasm
-LD      := ld
-CFLAGS  := -m32 -march=i686 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-builtin \
-           -fno-tree-loop-distribute-patterns -fwrapv -nostdlib -O2 -std=gnu11 \
-           -Wall -Wextra -Werror
-LDFLAGS := -m elf_i386 -z noexecstack -T src/linker.ld -nostdlib
 BUILD   := build
-KERNEL  := $(BUILD)/slopos.elf
-INITRD  := $(BUILD)/initrd.tar
-ISO     := $(BUILD)/slopos.iso
+CFLAGS  := -D_GNU_SOURCE -m32 -march=i686 -O2 -std=gnu11 -Wall -Wextra -Werror
+LDFLAGS := -m32 -static -s
 SRCS    := $(wildcard src/*.c)
-OBJS    := $(BUILD)/boot.o $(BUILD)/isr.o $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
+OBJS    := $(patsubst src/%.c,$(BUILD)/slop/%.o,$(SRCS))
+SLOPSH  := $(BUILD)/slop/slopsh
+KERNEL  := $(BUILD)/kernel/bzImage
+BUSYBOX := $(BUILD)/linux/busybox
+INITRAMFS := $(BUILD)/initramfs.gz
+ISO     := $(BUILD)/slopos.iso
 ROOTFS  := $(shell find rootfs ports -type f 2>/dev/null)
-QEMU    := qemu-system-i386 -m 128
-# real Linux programs: a static i386 BusyBox, built from source (make NO_BUSYBOX=1 to skip)
-BUSYBOX := $(if $(NO_BUSYBOX),,$(BUILD)/linux/busybox)
+QEMU    := qemu-system-i386 -m 256
+# the names slopsh answers to (it's a multi-call binary, like BusyBox)
+SLOP_NAMES := slopde startx spm slopscript slopfetch
 
-.PHONY: all iso run run-serial run-iso test clean site serve
+# classic: the from-scratch kernel (v0.4), built as before
+C_CFLAGS  := -m32 -march=i686 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-builtin \
+             -fno-tree-loop-distribute-patterns -fwrapv -nostdlib -O2 -std=gnu11 -Wall -Wextra -Werror
+C_LDFLAGS := -m elf_i386 -z noexecstack -T classic/src/linker.ld -nostdlib
+C_SRCS    := $(wildcard classic/src/*.c)
+C_OBJS    := $(BUILD)/classic/boot.o $(BUILD)/classic/isr.o $(patsubst classic/src/%.c,$(BUILD)/classic/%.o,$(C_SRCS))
+C_KERNEL  := $(BUILD)/classic/slopos.elf
+C_INITRD  := $(BUILD)/classic/initrd.tar
 
-all: $(KERNEL) $(INITRD)
+.PHONY: all iso userland kernel classic run run-serial run-iso run-classic test clean site serve
 
+all: iso
+userland: $(SLOPSH)
+kernel: $(KERNEL)
+classic: $(C_KERNEL) $(C_INITRD)
 iso: $(ISO)
 
-$(BUILD):
-	mkdir -p $@
-
-$(BUILD)/boot.o: src/boot.asm | $(BUILD)
-	$(AS) -f elf32 $< -o $@
-
-$(BUILD)/isr.o: src/isr.asm | $(BUILD)
-	$(AS) -f elf32 $< -o $@
-
-$(BUILD)/linux/busybox: scripts/build-busybox.sh scripts/busybox.config-fragment
-	scripts/build-busybox.sh $(BUILD)/linux
-
-$(BUILD)/%.o: src/%.c $(wildcard src/*.h) | $(BUILD)
+# ---- the slop userland: one static i386 binary ----
+$(BUILD)/slop/%.o: src/%.c $(wildcard src/*.h)
+	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(KERNEL): $(OBJS) src/linker.ld
-	$(LD) $(LDFLAGS) $(OBJS) -o $@
+$(SLOPSH): $(OBJS)
+	$(CC) $(LDFLAGS) $(OBJS) -o $@
 
-# The initrd is a plain ustar archive: rootfs/ plus the ports tree (plus BusyBox).
-$(INITRD): $(ROOTFS) $(BUSYBOX) | $(BUILD)
-	rm -rf $(BUILD)/root && mkdir -p $(BUILD)/root/usr/ports
+# ---- upstream source, built here ----
+$(KERNEL): scripts/build-linux.sh scripts/linux.config-fragment
+	scripts/build-linux.sh $(BUILD)/kernel
+
+$(BUSYBOX): scripts/build-busybox.sh scripts/busybox.config-fragment
+	scripts/build-busybox.sh $(BUILD)/linux
+
+# ---- the root filesystem, as an initramfs ----
+$(INITRAMFS): $(SLOPSH) $(BUSYBOX) $(ROOTFS) Makefile
+	rm -rf $(BUILD)/root && mkdir -p $(BUILD)/root
+	cd $(BUILD)/root && mkdir -p bin sbin usr/bin usr/sbin usr/local/bin lib proc sys dev tmp run var/spm var/log root usr/ports
 	cp -r rootfs/. $(BUILD)/root/
 	cp -r ports/. $(BUILD)/root/usr/ports/
-	$(if $(BUSYBOX),mkdir -p $(BUILD)/root/bin $(BUILD)/root/usr/share/busybox && cp $(BUSYBOX) $(BUILD)/root/bin/busybox && $(BUSYBOX) --list > $(BUILD)/root/usr/share/busybox/applets)
-	tar --format=ustar --owner=0 --group=0 --sort=name --mtime=@0 -cf $@ -C $(BUILD)/root .
+	cp $(BUSYBOX) $(BUILD)/root/bin/busybox
+	for p in $$($(BUSYBOX) --list-full); do [ -e $(BUILD)/root/$$p ] || ln -s /bin/busybox $(BUILD)/root/$$p; done
+	cp $(SLOPSH) $(BUILD)/root/usr/bin/slopsh
+	for n in $(SLOP_NAMES); do ln -sf slopsh $(BUILD)/root/usr/bin/$$n; done
+	ln -sf bin/busybox $(BUILD)/root/init
+	chmod 1777 $(BUILD)/root/tmp
+	cd $(BUILD)/root && find . -exec touch -h -d @1 {} + && find . | LC_ALL=C sort | cpio -o -H newc -R 0:0 --quiet | gzip -9n > ../initramfs.gz
 
-$(ISO): $(KERNEL) $(INITRD) grub.cfg
-	rm -rf $(BUILD)/isodir && mkdir -p $(BUILD)/isodir/boot/grub
-	cp $(KERNEL) $(INITRD) $(BUILD)/isodir/boot/
+# ---- classic (frozen) ----
+$(BUILD)/classic/boot.o: classic/src/boot.asm
+	@mkdir -p $(@D)
+	nasm -f elf32 $< -o $@
+$(BUILD)/classic/isr.o: classic/src/isr.asm
+	@mkdir -p $(@D)
+	nasm -f elf32 $< -o $@
+$(BUILD)/classic/%.o: classic/src/%.c $(wildcard classic/src/*.h)
+	@mkdir -p $(@D)
+	$(CC) $(C_CFLAGS) -c $< -o $@
+$(C_KERNEL): $(C_OBJS) classic/src/linker.ld
+	ld $(C_LDFLAGS) $(C_OBJS) -o $@
+$(C_INITRD): $(ROOTFS) $(BUSYBOX)
+	rm -rf $(BUILD)/classic/root && mkdir -p $(BUILD)/classic/root/usr/ports $(BUILD)/classic/root/bin $(BUILD)/classic/root/usr/share/busybox
+	cp -r rootfs/home rootfs/usr $(BUILD)/classic/root/
+	mkdir -p $(BUILD)/classic/root/etc && cp rootfs/etc/hostname rootfs/etc/passwd rootfs/etc/group rootfs/etc/shrc $(BUILD)/classic/root/etc/
+	cp classic/motd $(BUILD)/classic/root/etc/motd
+	cp -r ports/. $(BUILD)/classic/root/usr/ports/
+	cp $(BUSYBOX) $(BUILD)/classic/root/bin/busybox && $(BUSYBOX) --list > $(BUILD)/classic/root/usr/share/busybox/applets
+	tar --format=ustar --owner=0 --group=0 --sort=name --mtime=@0 -cf $@ -C $(BUILD)/classic/root .
+
+# ---- the ISO: GRUB, Linux + initramfs, and classic ----
+$(ISO): $(KERNEL) $(INITRAMFS) $(C_KERNEL) $(C_INITRD) grub.cfg
+	rm -rf $(BUILD)/isodir && mkdir -p $(BUILD)/isodir/boot/grub $(BUILD)/isodir/boot/classic
+	cp $(KERNEL) $(BUILD)/isodir/boot/vmlinuz
+	cp $(INITRAMFS) $(BUILD)/isodir/boot/initramfs.gz
+	cp $(C_KERNEL) $(C_INITRD) $(BUILD)/isodir/boot/classic/
 	cp grub.cfg $(BUILD)/isodir/boot/grub/grub.cfg
 	grub-mkrescue -o $@ $(BUILD)/isodir 2>/dev/null
 
-# VGA window + PS/2 keyboard
-run: all
-	$(QEMU) -kernel $(KERNEL) -initrd $(INITRD)
+# serial console on your terminal (Ctrl-A X quits)
+run-serial: $(KERNEL) $(INITRAMFS)
+	$(QEMU) -kernel $(KERNEL) -initrd $(INITRAMFS) -append "console=tty1 console=ttyS0 quiet" -nographic
 
-# Headless: the shell on your terminal over COM1 (Ctrl-A X to quit)
-run-serial: all
-	$(QEMU) -kernel $(KERNEL) -initrd $(INITRD) -nographic
-
+# the desktop in a window
+run: run-iso
 run-iso: iso
 	$(QEMU) -cdrom $(ISO)
+
+run-classic: classic
+	$(QEMU) -kernel $(C_KERNEL) -initrd $(C_INITRD)
 
 test: iso
 	python3 tests/run_tests.py $(ISO)
 	python3 tests/gui_test.py $(ISO)
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf $(BUILD)/slop $(BUILD)/root $(BUILD)/classic $(BUILD)/isodir $(INITRAMFS) $(ISO) $(BUILD)/site
 
 # The website: index + ISO + in-browser demo (v86), into build/site
 site: iso

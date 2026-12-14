@@ -1,10 +1,10 @@
-# wc: count lines, words and characters
+# slopwc: count lines, words and characters
 if argc() < 2 then
-    print "usage: wc <file>"
+    print "usage: slopwc <file>"
     return
 end
 if not exists(arg(1)) then
-    print "wc: " + arg(1) + ": no such file"
+    print "slopwc: " + arg(1) + ": no such file"
     return
 end
 let s = readfile(arg(1))
