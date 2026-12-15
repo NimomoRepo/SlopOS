@@ -26,6 +26,8 @@ HOST_OBJS := $(patsubst src/%.c,$(BUILD)/host/%.o,$(SRCS))
 HOST_BIN  := $(BUILD)/host/slopsh
 DEB_VERSION := $(patsubst v%,%,$(shell sed -n 's/.*SLOPOS_VERSION "\(.*\)".*/\1/p' src/shell.h)).0
 DEB       := $(BUILD)/slopos_$(DEB_VERSION)_amd64.deb
+# SlopOS, Cinnamon edition: x86_64, Ubuntu 24.04 underneath, Cinnamon on top (needs root to build)
+CIN_ISO   := $(BUILD)/slopos-$(patsubst %.0,%,$(DEB_VERSION))-cinnamon-amd64.iso
 
 # classic: the from-scratch kernel (v0.4), built as before
 C_CFLAGS  := -m32 -march=i686 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-builtin \
@@ -36,7 +38,7 @@ C_OBJS    := $(BUILD)/classic/boot.o $(BUILD)/classic/isr.o $(patsubst classic/s
 C_KERNEL  := $(BUILD)/classic/slopos.elf
 C_INITRD  := $(BUILD)/classic/initrd.tar
 
-.PHONY: all iso userland kernel classic host deb run run-serial run-iso run-classic test test-host clean site serve
+.PHONY: all iso userland kernel classic host deb cinnamon-iso run run-serial run-iso run-classic run-cinnamon test test-host test-cinnamon-iso clean site serve
 
 all: iso
 userland: $(SLOPSH)
@@ -55,6 +57,7 @@ $(SLOPSH): $(OBJS)
 # ---- the hosted build + .deb (for Cinnamon) ----
 host: $(HOST_BIN)
 deb: $(DEB)
+cinnamon-iso: $(CIN_ISO)
 $(BUILD)/host/%.o: src/%.c $(wildcard src/*.h)
 	@mkdir -p $(@D)
 	$(CC) $(HOST_CFLAGS) -c $< -o $@
@@ -131,11 +134,21 @@ test: iso
 	python3 tests/gui_test.py $(ISO)
 
 # the .deb on this machine's X server stand-in (Xvfb), with Cinnamon if it's installed
+# the Cinnamon edition: debootstrap + apt from the Ubuntu archive, casper live boot, Calamares installer
+$(CIN_ISO): $(DEB) $(ISO) scripts/build-cinnamon-iso.sh $(shell find edition -type f)
+	scripts/build-cinnamon-iso.sh $@ $(DEB) $(BUILD)/isodir
+
+run-cinnamon: $(CIN_ISO)
+	qemu-system-x86_64 -accel kvm -cpu host -m 4096 -smp 2 -vga virtio -cdrom $(CIN_ISO)
+
+test-cinnamon-iso: $(CIN_ISO)
+	python3 tests/cinnamon_iso_test.py $(CIN_ISO) $(BUILD)/cinnamon-shot.png
+
 test-host: deb
 	python3 tests/host_test.py $(DEB)
 
 clean:
-	rm -rf $(BUILD)/slop $(BUILD)/host $(BUILD)/deb-root $(DEB) $(BUILD)/root $(BUILD)/classic $(BUILD)/isodir $(INITRAMFS) $(ISO) $(BUILD)/site
+	rm -rf $(BUILD)/slop $(BUILD)/host $(BUILD)/deb-root $(DEB) $(BUILD)/root $(BUILD)/classic $(BUILD)/isodir $(INITRAMFS) $(ISO) $(BUILD)/site $(BUILD)/cin/rootfs $(BUILD)/cin/iso $(CIN_ISO)
 
 # The website: index + ISO + in-browser demo (v86), into build/site
 site: iso deb

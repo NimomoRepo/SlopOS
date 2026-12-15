@@ -1,0 +1,8 @@
+#!/bin/sh
+# live session only: put "Install SlopOS" on the desktop
+grep -q "boot=casper" /proc/cmdline || exit 0
+d=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
+mkdir -p "$d"
+cp /usr/share/applications/slopos-install.desktop "$d/"
+chmod +x "$d/slopos-install.desktop"
+gio set "$d/slopos-install.desktop" metadata::trusted true 2>/dev/null || true

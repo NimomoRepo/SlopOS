@@ -56,6 +56,10 @@ subs = {
     "{{ISO_SHA256}}": sha, "{{COMMIT}}": commit,
     "{{DATE}}": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
 }
+# the Cinnamon edition is too big for Pages (~0.8 GB): it's a release asset
+subs["{{CIN_ISO_NAME}}"] = f"slopos-{version.lstrip('v')}-cinnamon-amd64.iso"
+subs["{{CIN_ISO_URL}}"] = ("https://github.com/NimomoRepo/SlopOS/releases/latest/download/"
+                          + subs["{{CIN_ISO_NAME}}"])
 if deb:
     with open(deb, "rb") as f:
         ddata = f.read()

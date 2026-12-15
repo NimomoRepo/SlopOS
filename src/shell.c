@@ -319,7 +319,10 @@ static void cmd_fetch(void) {
             if (l >= sizeof host_os) l = sizeof host_os - 1;
             memcpy(host_os, pn, l); host_os[l] = 0;
         }
-        ksnprintf(info[2], 80, "OS: %s + SlopOS %s %s", host_os, SLOPOS_VERSION, u.machine);
+        if (!strncmp(host_os, "SlopOS", 6))   /* the Cinnamon edition: SlopOS is the distro */
+            ksnprintf(info[2], 80, "OS: %s %s", host_os, u.machine);
+        else
+            ksnprintf(info[2], 80, "OS: %s + SlopOS %s %s", host_os, SLOPOS_VERSION, u.machine);
     } else
     ksnprintf(info[2], 80, "OS: SlopOS %s (Linux distribution) %s", SLOPOS_VERSION, u.machine);
     ksnprintf(info[3], 80, "Kernel: Linux %s", u.release);

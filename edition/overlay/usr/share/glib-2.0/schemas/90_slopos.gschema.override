@@ -1,0 +1,40 @@
+# SlopOS defaults for Cinnamon. Users can change all of these; this is just
+# what a fresh account starts with.
+
+[org.cinnamon]
+enabled-applets=['panel1:left:0:menu@cinnamon.org', 'panel1:left:1:separator@cinnamon.org', 'panel1:left:2:grouped-window-list@cinnamon.org', 'panel1:right:0:systray@cinnamon.org', 'panel1:right:1:xapp-status@cinnamon.org', 'panel1:right:2:spm@slopos', 'panel1:right:3:notifications@cinnamon.org', 'panel1:right:4:printers@cinnamon.org', 'panel1:right:5:removable-drives@cinnamon.org', 'panel1:right:6:keyboard@cinnamon.org', 'panel1:right:7:favorites@cinnamon.org', 'panel1:right:8:network@cinnamon.org', 'panel1:right:9:sound@cinnamon.org', 'panel1:right:10:power@cinnamon.org', 'panel1:right:11:calendar@cinnamon.org', 'panel1:right:12:cornerbar@cinnamon.org']
+favorite-apps=['slopos-store.desktop', 'slopos-terminal.desktop', 'nemo.desktop', 'org.gnome.Terminal.desktop', 'slopos-tasks.desktop', 'cinnamon-settings.desktop']
+
+[org.cinnamon.theme]
+name='SlopOS'
+
+[org.cinnamon.desktop.background]
+picture-uri='file:///usr/share/backgrounds/slopos/slop-hills.png'
+picture-options='zoom'
+primary-color='#2f7d32'
+
+[org.cinnamon.desktop.interface]
+gtk-theme='Adwaita-dark'
+icon-theme='Papirus-Dark'
+cursor-theme='Adwaita'
+font-name='Inter 10'
+
+[org.cinnamon.desktop.wm.preferences]
+theme='Adwaita'
+titlebar-font='Inter Bold 10'
+
+[org.gnome.desktop.interface]
+gtk-theme='Adwaita-dark'
+icon-theme='Papirus-Dark'
+font-name='Inter 10'
+color-scheme='prefer-dark'
+monospace-font-name='DejaVu Sans Mono 10'
+
+[org.cinnamon.desktop.screensaver]
+lock-enabled=false
+
+[org.cinnamon.desktop.session]
+idle-delay=uint32 0
+
+[org.nemo.desktop]
+show-desktop-icons=true

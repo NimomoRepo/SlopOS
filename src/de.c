@@ -840,16 +840,16 @@ static int de_usage(void) {
     dprintf(2, "usage: slopde                      the whole SlopDE desktop (full screen on SlopOS, a window elsewhere)\n"
                "       slopde --app NAME [ARG]     one app in its own window: ");
     for (int i = 0; i < NSOLO - 1; i++) dprintf(2, "%s%s", solo_apps[i].name, i < NSOLO - 2 ? " " : "\n");
-    dprintf(2, "       slopde --render-icon NAME SIZE FILE.pam\n"
+    dprintf(2, "       slopde --render-icon NAME SIZE FILE.pam   (NAME: an app, or logo)\n"
                "       slopde --render-wallpaper W H FILE.pam\n");
     return 2;
 }
 static int de_render_cmd(int argc, char **argv) {
     if (!strcmp(argv[1], "--render-icon") && argc == 5) {
-        int i = solo_find(argv[2]), size = atoi(argv[3]);
-        if (i < 0 || size < 8 || size > 1024) return de_usage();
+        int i = solo_find(argv[2]), size = atoi(argv[3]), logo = !strcmp(argv[2], "logo");
+        if ((i < 0 && !logo) || size < 8 || size > 1024) return de_usage();
         uint32_t *px = kmalloc((size_t)size * size * 4);
-        icon_argb(solo_apps[i].icon, size, px);
+        icon_argb(logo ? IC_LOGO : solo_apps[i].icon, size, px);
         return write_pam(argv[4], px, size, size, 1);
     }
     if (!strcmp(argv[1], "--render-wallpaper") && argc == 5) {

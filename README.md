@@ -1,21 +1,31 @@
 # SlopOS
 
-**The operating system nobody asked for.** A tiny Linux distribution with its own desktop, shell,
-programming language and source-based package manager. It's slop, but it's *our* slop.
+**The operating system nobody asked for.** A Linux distribution with its own shell, programming language,
+source-based package manager and apps, on the Cinnamon desktop. It's slop, but it's *our* slop.
 
-**New in v0.5 "Slop Hills": SlopOS is a Linux distribution.** It boots a real Linux 6.17 kernel (built from
+**New in 1.0 "Cinnamon Roll": SlopOS is fully Cinnamon.** The main edition is now an x86_64 desktop OS: Cinnamon 6
+on an Ubuntu 24.04 LTS base (the same base as Linux Mint 22), with the SlopOS theme, the Slop Hills wallpaper, the
+spm applet in the panel, every SlopOS app built in, and a Calamares installer. It's a live ISO: boot it, try it,
+click *Install SlopOS*. Built by [`scripts/build-cinnamon-iso.sh`](scripts/build-cinnamon-iso.sh), tested on every push.
+See [SlopOS 1.0, the Cinnamon edition](#slopos-10-the-cinnamon-edition).
+
+![SlopOS 1.0 on Cinnamon](site/img/cinnamon-edition.webp)
+
+**SlopOS Lite** is the original 11 MB edition, and it's on the same ISO's boot menu (and the website runs it in
+your browser).
+
+**Since v0.5, SlopOS Lite is a Linux distribution.** It boots a real Linux 6.17 kernel (built from
 source by `scripts/build-linux.sh`), BusyBox init and an initramfs, and then SlopDE 2.0: a desktop drawn
 straight onto `/dev/fb0`, with real terminals on ptys (one process per window, `vi` and `top` work), a Task
 Manager reading `/proc`, and DHCP networking. The original from-scratch kernel is frozen in `classic/` and still
 boots from the GRUB menu as *SlopOS Classic v0.4*.
 
-**Cinnamon compatible:** on Linux Mint (or any amd64 Debian/Ubuntu with Cinnamon), `sudo apt install ./slopos_0.5.0_amd64.deb`
-puts slopsh, spm, SlopScript and the SlopDE apps on your desktop as real Cinnamon windows, with menu entries, an spm panel
-applet and the Slop Hills wallpaper. See [SlopOS on Cinnamon](#slopos-on-cinnamon--linux-mint).
+**Already on Linux Mint?** `sudo apt install ./slopos_1.0.0_amd64.deb` adds just the SlopOS apps to your Cinnamon
+desktop. See [the slopos package](#the-slopos-package-on-linux-mint--cinnamon).
 
 **Website, download and in-browser demo: https://nimomorepo.github.io/SlopOS/**
 
-![SlopDE](site/img/slopde.webp)
+![SlopDE, SlopOS Lite's desktop](site/img/slopde.webp)
 
 ```
 slop:/home> spm install slopsay
@@ -52,7 +62,7 @@ root@slopbox:/home# tar czf /tmp/ex.tgz examples && tar tzf /tmp/ex.tgz | wc -l
 4
 ```
 
-## What's in the box
+## SlopOS Lite: what's in the box
 
 | Part | What it is | Where |
 |---|---|---|
@@ -68,7 +78,7 @@ root@slopbox:/home# tar czf /tmp/ex.tgz examples && tar tzf /tmp/ex.tgz | wc -l
 slopsh, SlopDE, spm and SlopScript are one static i386 binary (`/usr/bin/slopsh`), picked by `argv[0]`
 (`slopde`, `startx`, `spm`, `slopscript`, `slopfetch`), the way BusyBox does it.
 
-## Run it
+## Run SlopOS Lite
 
 ```bash
 qemu-system-i386 -m 256 -cdrom slopos.iso
@@ -83,15 +93,51 @@ BIOS/CSM mode; the kernel only has drivers for common VM hardware.
 In SlopDE: <kbd>Ctrl+Alt+T</kbd> opens a terminal, <kbd>Alt+Tab</kbd> switches windows, <kbd>Alt+F4</kbd> closes
 one, the Windows key opens the start menu, <kbd>Ctrl+Alt+Del</kbd> logs off back to slopsh (`startx` to return).
 
-## SlopOS on Cinnamon / Linux Mint
+## SlopOS 1.0, the Cinnamon edition
 
-Not the OS, its apps. Download `slopos_0.5.0_amd64.deb` from the website or the release, then:
+`slopos-1.0-cinnamon-amd64.iso`, from the [releases](https://github.com/NimomoRepo/SlopOS/releases). It's a hybrid
+BIOS/UEFI image (turn Secure Boot off): write it to a USB stick (`dd`, Ventoy, Etcher, Mint's USB Image Writer) or boot it in a VM:
 
 ```bash
-sudo apt install ./slopos_0.5.0_amd64.deb
+qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 -cdrom slopos-1.0-cinnamon-amd64.iso
 ```
 
-![SlopOS apps on Cinnamon](site/img/cinnamon.webp)
+- **Live session:** boots straight into Cinnamon as the user `slop` (no password, `sudo` works). Nothing touches
+  your disks until you run the installer.
+- **Installer:** *Install SlopOS* on the desktop (Calamares): disk, user, password. BIOS or UEFI; ext4, btrfs or
+  xfs; optional full-disk encryption. It works offline. Needs 10 GB of disk; 2 GB of RAM (4 GB is nicer).
+- **What's SlopOS here:** the Cinnamon theme (`edition/overlay/usr/share/themes/SlopOS`), the defaults
+  (`edition/overlay/usr/share/glib-2.0/schemas/90_slopos.gschema.override`: wallpaper, panel with the spm applet,
+  favorites, Papirus icons, Inter), the Slop menu button, `/etc/os-release` (`ID=slopos`, `ID_LIKE="ubuntu debian"`),
+  the installer's branding, and the `slopos` package: slopsh, spm, SlopScript and every SlopDE app.
+- **What's Ubuntu's:** the base system, the kernel (6.8, the generic kernel without `linux-firmware`, so some Wi-Fi
+  and AMD GPUs need `sudo apt install linux-firmware`), Cinnamon itself and the apps, all straight from the Ubuntu
+  archive. `apt` and Ubuntu's security updates work as usual.
+- **Boot menu:** SlopOS 1.0 (Cinnamon), the same in safe graphics mode, and on BIOS machines a *SlopOS Lite*
+  submenu with SlopDE on Linux 6.17 i386 and SlopOS Classic.
+
+Build it (needs root for debootstrap and chroot, plus `debootstrap squashfs-tools grub-pc-bin grub-efi-amd64-bin mtools xorriso`):
+
+```bash
+make deb iso                      # the slopos package and SlopOS Lite go into it
+sudo make cinnamon-iso            # build/slopos-1.0-cinnamon-amd64.iso, ~15 minutes
+make test-cinnamon-iso            # BIOS + UEFI boot menus, then the live desktop tests itself
+```
+
+`SQUASHFS_COMP=zstd` builds faster (and a bigger ISO); `MIRROR=` picks an Ubuntu mirror. The self-test
+(`edition/overlay/usr/lib/slopos/selftest`, run when the kernel command line has `slopos.selftest`) checks from
+inside the live system that Cinnamon is up and stays up, the desktop is on screen, the spm applet loaded, the theme
+and wallpaper are set, slopfetch, spm and the Slop Store work and the installer is there, and reports on the serial port.
+
+## The slopos package (on Linux Mint / Cinnamon)
+
+Keeping your Mint? Add just the apps. Download `slopos_1.0.0_amd64.deb` from the website or the release, then:
+
+```bash
+sudo apt install ./slopos_1.0.0_amd64.deb
+```
+
+![SlopOS apps on Linux Mint's Cinnamon](site/img/cinnamon.webp)
 
 - **Menu:** SlopDE Desktop, slopsh Terminal, Slop Store, Task Manager, My Slop, SlopPad, SlopPaint, Slopsweeper.
   Each opens as its own X11 window (Cinnamon's title bar, own panel button and icon); keyboard layouts work.
@@ -118,8 +164,9 @@ make run-iso      # boot it in QEMU
 make run-serial   # boot the kernel + initramfs directly, shell on your terminal
 make run-classic  # boot SlopOS Classic
 make test         # boot the ISO, run the shell/Linux test suite (~150 checks) and the SlopDE GUI test
-make deb          # build/slopos_0.5.0_amd64.deb, the Cinnamon/Linux Mint package
+make deb          # build/slopos_1.0.0_amd64.deb, the SlopOS apps for Linux Mint / Cinnamon
 make test-host    # check the .deb: CLI, X11 apps under Xvfb, the applet in Cinnamon (if installed)
+sudo make cinnamon-iso  # SlopOS 1.0, the Cinnamon edition (see above)
 make site         # build the website into build/site (needs npm + curl for v86)
 make serve        # ...and serve it on http://localhost:8000
 ```
@@ -149,12 +196,14 @@ Inside SlopOS: `spm list`, `spm info <pkg>`, `spm install <pkg>`, `spm remove <p
 src/        the SlopOS userland: slopsh, SlopDE (+ terminal emulator, Task Manager, apps), SlopScript, spm
 classic/    SlopOS Classic: the frozen v0.4 from-scratch kernel and its boot files
 fonts/      Inter and Spleen sources (baked into src/fonts.c by tools/genfonts.py)
-scripts/    Linux and BusyBox builds (+ the kernel config fragment), build-deb.sh for the Cinnamon package
+scripts/    Linux and BusyBox builds (+ the kernel config fragment), build-deb.sh, build-cinnamon-iso.sh
 cinnamon/   the spm panel applet and the wallpaper list for Cinnamon
+edition/    the Cinnamon edition: files laid over the Ubuntu base (theme, defaults, installer, self-test), GRUB menu
 tools/      font baker, pam2png (icons and wallpaper for the .deb)
 ports/      the ports tree (in the initramfs at /usr/ports)
 rootfs/     other files in the initramfs (/etc, init scripts, /home, docs)
-tests/      QEMU-driven integration tests (serial + mouse-driven GUI), host_test.py for the .deb
+tests/      QEMU-driven integration tests (serial + mouse-driven GUI), host_test.py for the .deb,
+            cinnamon_iso_test.py for the Cinnamon edition
 site/       the website
 ```
 
@@ -166,10 +215,12 @@ site/       the website
 - [x] Become a Linux distribution
 - [x] Real terminals on ptys, a Task Manager
 - [x] Cinnamon compatible (the apps, on Linux Mint)
-- [ ] A persistent filesystem on disk
+- [x] Fully Cinnamon: SlopOS 1.0, an x86_64 desktop OS with an installer
+- [x] A persistent filesystem on disk (install the Cinnamon edition)
 - [ ] Dynamically linked programs (a libc on the ISO)
 - [ ] Arrays in SlopScript
-- [ ] UEFI boot, x86_64
+- [x] UEFI boot, x86_64 (the Cinnamon edition)
+- [ ] Secure Boot for the live ISO
 
 ## License
 

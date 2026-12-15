@@ -1,0 +1,27 @@
+---
+componentName:  slopos
+welcomeStyleCalamares: false
+windowExpanding:    normal
+windowSize: 900px,620px
+strings:
+    productName:         SlopOS
+    shortProductName:    SlopOS
+    version:             "@VERSION@"
+    shortVersion:        "@VERSION@"
+    versionedName:       SlopOS @VERSION@ "@CODENAME@"
+    shortVersionedName:  SlopOS @VERSION@
+    bootloaderEntryName: SlopOS
+    productUrl:          https://nimomorepo.github.io/SlopOS/
+    supportUrl:          https://github.com/NimomoRepo/SlopOS/issues
+    knownIssuesUrl:      https://github.com/NimomoRepo/SlopOS/issues
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "welcome.png"
+slideshow:               "show.qml"
+slideshowAPI:            1
+style:
+   SidebarBackground:    "#12161a"
+   SidebarText:          "#e8f5e9"
+   SidebarTextCurrent:   "#4cd137"
+   SidebarBackgroundCurrent: "#1d2a1f"

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SlopOS: the operating system nobody asked for</title>
-<meta name="description" content="SlopOS: a tiny Linux distribution with its own desktop, shell, programming language and source-based package manager. Linux 6.17, BusyBox, SlopDE. Download the ISO or boot it in your browser.">
+<title>SlopOS 1.0: the operating system nobody asked for, now fully Cinnamon</title>
+<meta name="description" content="SlopOS 1.0: a Linux distribution with the Cinnamon desktop, its own shell, programming language and source-based package manager. Live ISO with an installer, plus SlopOS Lite, 11 MB, bootable in your browser.">
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫠</text></svg>">
 </head>
 <body>
 <div class="marquee" aria-hidden="true"><div class="marquee-track">
-  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW A LINUX DISTRO ★ LINUX 6.17 ★ YEAR OF THE SLOP DESKTOP ★ CINNAMON COMPATIBLE ★ NOW WITH A PACKAGE MANAGER ★ TASK MANAGER INCLUDED ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE ★</span>
-  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW A LINUX DISTRO ★ LINUX 6.17 ★ YEAR OF THE SLOP DESKTOP ★ CINNAMON COMPATIBLE ★ NOW WITH A PACKAGE MANAGER ★ TASK MANAGER INCLUDED ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ FULLY CINNAMON ★ NOW A LINUX DISTRO ★ COMES WITH AN INSTALLER ★ LINUX 6.17 ★ YEAR OF THE SLOP DESKTOP ★ CINNAMON COMPATIBLE ★ NOW WITH A PACKAGE MANAGER ★ TASK MANAGER INCLUDED ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ FULLY CINNAMON ★ NOW A LINUX DISTRO ★ COMES WITH AN INSTALLER ★ LINUX 6.17 ★ YEAR OF THE SLOP DESKTOP ★ CINNAMON COMPATIBLE ★ NOW WITH A PACKAGE MANAGER ★ TASK MANAGER INCLUDED ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE ★</span>
 </div></div>
 
 <header class="hero">
@@ -26,24 +26,42 @@
                |_|
 </pre>
   <h1>The operating system <em>nobody</em> asked for.</h1>
-  <p class="lede">A tiny Linux distribution with its <strong>own desktop</strong>, <strong>own shell</strong>,
-     <strong>own programming language</strong> and <strong>own source-based package manager</strong>, on a real <strong>Linux 6.17</strong> kernel.
+  <p class="lede">A Linux distribution with its <strong>own shell</strong>, <strong>own programming language</strong>,
+     <strong>own source-based package manager</strong> and <strong>own apps</strong>, on the <strong>Cinnamon</strong> desktop.
      It's slop, but it's <em>our</em> slop.</p>
-  <p class="lede"><strong>New in v0.5 "Slop Hills":</strong> SlopOS is a Linux distro now. Real terminals on real ptys, a Task Manager reading <code>/proc</code>, DHCP networking,
-     and the original from-scratch kernel is still in the boot menu as <em>SlopOS Classic</em>.</p>
+  <p class="lede"><strong>New in 1.0 "Cinnamon Roll": SlopOS is fully Cinnamon.</strong> A complete x86_64 desktop OS: the <strong>Cinnamon</strong> desktop on top,
+     Ubuntu 24.04 LTS underneath, and slop all the way through. Boot it live, then install it with one click.</p>
   <div class="cta">
-    <a class="btn btn-big" href="slopos.iso" download>⬇ Download slopos.iso <small>{{ISO_SIZE}} · {{VERSION}}</small></a>
-    <a class="btn btn-alt" href="#demo">▶ Boot it in your browser</a>
-    <a class="btn btn-ghost" href="#cinnamon">🌿 On Linux Mint? Get the .deb</a>
+    <a class="btn btn-big" href="{{CIN_ISO_URL}}">⬇ Download SlopOS {{VERSION}} <small>Cinnamon edition · x86_64 · ~0.8 GB · live + installer</small></a>
+    <a class="btn btn-alt" href="#demo">▶ Try SlopOS Lite in your browser</a>
+    <a class="btn btn-ghost" href="slopos.iso" download>⬇ SlopOS Lite <small>{{ISO_SIZE}}</small></a>
+    <a class="btn btn-ghost" href="#cinnamon">🌿 Already on Mint? Get the .deb</a>
     <a class="btn btn-ghost" href="https://github.com/NimomoRepo/SlopOS">★ Source on GitHub</a>
   </div>
-  <p class="sha">sha256 <code>{{ISO_SHA256}}</code> · <a href="slopos.iso.sha256">.sha256</a></p>
+  <p class="sha">Lite sha256 <code>{{ISO_SHA256}}</code> · <a href="slopos.iso.sha256">.sha256</a> · the Cinnamon ISO's checksum is next to it in the <a href="https://github.com/NimomoRepo/SlopOS/releases/latest">release</a></p>
 </header>
 
 <main>
+<section id="cinnamon-edition" class="panel">
+  <h2><span class="num">01</span> SlopOS {{VERSION}}: fully Cinnamon</h2>
+  <p>The full SlopOS: Linux Mint's desktop, <strong>Cinnamon 6</strong>, on an Ubuntu 24.04 LTS base, dressed in slop. It boots straight into a live desktop
+     (nothing touches your disk), and when you're ready, <em>Install SlopOS</em> on the desktop puts it on your computer for good.</p>
+  <figure class="shot big"><img src="img/cinnamon-edition.webp" width="1280" height="800" alt="The SlopOS 1.0 desktop: Cinnamon with the Slop Hills wallpaper, the Slop menu button, the spm applet and Install SlopOS on the desktop" loading="lazy">
+    <figcaption>SlopOS {{VERSION}} "Cinnamon Roll", right after boot.</figcaption></figure>
+  <div class="grid">
+    <article class="card hot"><h3>Cinnamon, slopped</h3><p>A SlopOS theme for Cinnamon (dark glass, slop green), the Slop drop on the menu button, the Slop Hills wallpaper, Papirus icons and Inter, like SlopDE.</p></article>
+    <article class="card"><h3>All the slop, built in</h3><p>slopsh, spm, SlopScript and every SlopDE app ship as real Cinnamon apps, the Slop Store and terminal are pinned to the panel, and the spm applet is already in it.</p></article>
+    <article class="card"><h3>An installer</h3><p><a href="#install">Calamares</a> in SlopOS colors: pick a disk, a name and a password. BIOS or UEFI, ext4, btrfs or xfs, optional disk encryption. It works offline.</p></article>
+    <article class="card"><h3>A real desktop OS</h3><p>Files (Nemo), Terminal, Text Editor, Calculator, Image Viewer, Document Viewer, System Monitor, NetworkManager, PipeWire sound. <code>apt</code> and Ubuntu's security updates underneath.</p></article>
+    <article class="card"><h3>SlopOS Lite rides along</h3><p>The 11 MB edition is still in the boot menu: SlopDE on Linux 6.17 i386 and <em>SlopOS Classic</em>, the original from-scratch kernel.</p></article>
+    <article class="card"><h3>Tested on every push</h3><p>CI builds the ISO from the Ubuntu archive, checks its boot menu under BIOS and UEFI, boots the live desktop and runs a self-test from inside: Cinnamon, the applet, the theme, spm, the installer.</p></article>
+  </div>
+  <figure class="shot"><img src="img/installer.webp" width="1280" height="800" alt="The SlopOS installer (Calamares): the summary before installing" loading="lazy"><figcaption>The installer, one click before the slop hits the disk.</figcaption></figure>
+</section>
+
 <section id="demo" class="panel">
-  <h2><span class="num">01</span> Try it right now</h2>
-  <p>This is the real ISO, booting in a PC emulated in your browser (<a href="https://github.com/copy/v86">v86</a>), straight into the SlopDE desktop.
+  <h2><span class="num">02</span> Try SlopOS Lite right now</h2>
+  <p>This is the real Lite ISO, booting in a PC emulated in your browser (<a href="https://github.com/copy/v86">v86</a>), straight into the SlopDE desktop.
      Click the screen to grab the mouse and keyboard; <kbd>Esc</kbd> lets go. Nothing is installed on your computer. It's slop-in-a-box.</p>
   <div class="demo-shell">
     <div class="demo-bar">
@@ -73,7 +91,7 @@
 </section>
 
 <section class="panel" id="slopde">
-  <h2><span class="num">02</span> SlopDE: the desktop</h2>
+  <h2><span class="num">03</span> SlopDE: Lite's own desktop</h2>
   <p>Remember when computers had green hills, a blue taskbar and a big green button? SlopDE does, but with anti-aliased fonts, rounded corners and soft shadows.
      It's a full desktop written from scratch in C, drawing straight to the Linux framebuffer (<code>/dev/fb0</code>) and reading the keyboard and mouse through evdev: no X, no Wayland, no toolkit.
      Drag, resize, maximize, minimize, a start menu, a taskbar with a clock, double-click icons, a mouse wheel, <kbd>Alt+Tab</kbd>, <kbd>Ctrl+Alt+T</kbd>.</p>
@@ -97,7 +115,7 @@
 </section>
 
 <section class="panel" id="cinnamon">
-  <h2><span class="num">03</span> On Linux Mint? SlopOS for Cinnamon</h2>
+  <h2><span class="num">04</span> Already on Linux Mint? Just the apps</h2>
   <p>Don't want to reboot into slop? Bring the slop to you. The <code>slopos</code> package puts SlopOS's shell, spm, SlopScript and the SlopDE apps on any
      amd64 Linux Mint, Ubuntu or Debian desktop, and it's tested against a real <strong>Cinnamon</strong> session on every push. Each app gets its own Cinnamon window,
      menu entry and icon; the Slop Store builds packages from source into <code>~/.local/bin</code>, so nothing ever needs root.</p>
@@ -119,7 +137,7 @@
 </section>
 
 <section class="panel">
-  <h2><span class="num">04</span> What's in the box</h2>
+  <h2><span class="num">05</span> What's in the box</h2>
   <p>The kernel and the core utilities are borrowed, built from source by our own scripts. Everything you actually see and touch is ours.</p>
   <div class="grid">
     <article class="card hot"><h3>Linux 6.17</h3><p>Built from source for i386 by <code>scripts/build-linux.sh</code>, from <code>tinyconfig</code> plus a slop config fragment: framebuffer, evdev, ptys, e1000 networking. <code>uname -r</code> says <code>6.17.0-slop</code>. The whole kernel is under 2 MB.</p></article>
@@ -133,7 +151,7 @@
 </section>
 
 <section class="panel">
-  <h2><span class="num">05</span> spm: compile your slop from source</h2>
+  <h2><span class="num">06</span> spm: compile your slop from source</h2>
 <pre class="term"><span class="p">slop:/home&gt;</span> spm install slopsay
 <span class="y">==&gt;</span> <b>Building libslop 1.0 (lib)</b>
 <span class="c">  -&gt;</span> source: /usr/ports/libslop
@@ -174,7 +192,7 @@ checking whether the slop is fresh... yes
 </section>
 
 <section class="panel">
-  <h2><span class="num">06</span> SlopScript in 20 seconds</h2>
+  <h2><span class="num">07</span> SlopScript in 20 seconds</h2>
 <pre class="code"><span class="k">use</span> libslop                      <span class="cm"># linked in by spm at build time</span>
 
 <span class="k">func</span> fib(n)
@@ -191,16 +209,28 @@ checking whether the slop is fresh... yes
      The full reference ships on the ISO: <code>cat /usr/share/doc/slopscript.txt</code>.</p>
 </section>
 
-<section class="panel">
-  <h2><span class="num">07</span> Install the slop</h2>
+<section class="panel" id="install">
+  <h2><span class="num">08</span> Install the slop</h2>
   <div class="grid two">
-    <article class="card">
-      <h3>QEMU (recommended)</h3>
-<pre class="term">qemu-system-i386 -m 256 -cdrom slopos.iso</pre>
-      <p>Boots into SlopDE. Prefer your terminal? Add <code>-nographic</code> and slopsh runs on the serial port (<code>ttyS0</code>). Quit with <code>Ctrl-A X</code>.</p>
+    <article class="card hot">
+      <h3>SlopOS {{VERSION}} on a PC</h3>
+<pre class="term">sudo dd if={{CIN_ISO_NAME}} of=/dev/sdX bs=4M status=progress</pre>
+      <p>Or use Ventoy, balenaEtcher or Mint's USB Image Writer. Boot the stick (BIOS or UEFI; turn Secure Boot off), try the live desktop, then double-click <em>Install SlopOS</em>.
+         Needs an x86_64 PC, 2 GB of RAM (4 GB is nicer) and 10 GB of disk.</p>
+    </article>
+    <article class="card hot">
+      <h3>SlopOS {{VERSION}} in a VM</h3>
+<pre class="term">qemu-system-x86_64 -enable-kvm -m 4096 -smp 2 \
+  -cdrom {{CIN_ISO_NAME}}</pre>
+      <p>VirtualBox / VMware: type <em>Ubuntu (64-bit)</em>, 4 GB of RAM, a 20 GB disk if you want to install. Turn on 3D acceleration if you can; Cinnamon also draws without it.</p>
     </article>
     <article class="card">
-      <h3>VirtualBox / VMware</h3>
+      <h3>SlopOS Lite in QEMU</h3>
+<pre class="term">qemu-system-i386 -m 256 -cdrom slopos.iso</pre>
+      <p>That's SlopOS Lite: boots into SlopDE. Prefer your terminal? Add <code>-nographic</code> and slopsh runs on the serial port (<code>ttyS0</code>). Quit with <code>Ctrl-A X</code>.</p>
+    </article>
+    <article class="card">
+      <h3>SlopOS Lite in VirtualBox / VMware</h3>
       <p>New VM → type <em>Linux</em> / <em>Other Linux (32-bit)</em>, 256 MB of RAM, no disk needed. Attach <code>slopos.iso</code> as the optical drive and boot.</p>
     </article>
     <article class="card">
@@ -209,35 +239,38 @@ checking whether the slop is fresh... yes
       <p>Not the OS: its apps, shell and package manager, on your desktop. Find them in the menu, or run <code>slopde</code>. See <a href="#cinnamon">above</a>.</p>
     </article>
     <article class="card">
-      <h3>A real PC (brave)</h3>
+      <h3>SlopOS Lite on a real PC (brave)</h3>
 <pre class="term">sudo dd if=slopos.iso of=/dev/sdX bs=4M status=progress</pre>
       <p>The ISO is a hybrid image: write it to a USB stick and boot in <strong>legacy BIOS / CSM</strong> mode. No UEFI yet. Nothing touches your disks: SlopOS lives in RAM. The kernel only has drivers for VM-ish hardware (VESA, PS/2, e1000), so your mileage will slop.</p>
     </article>
     <article class="card">
       <h3>Build it yourself</h3>
 <pre class="term">git clone https://github.com/NimomoRepo/SlopOS
-cd SlopOS && make iso && make test</pre>
-      <p>Needs <code>gcc gcc-multilib nasm make flex bison bc cpio libelf-dev grub-pc-bin xorriso mtools qemu-system-x86</code>. The first build compiles Linux and BusyBox (a few minutes). <code>make test</code> boots the ISO and runs the whole test suite.</p>
+cd SlopOS && make iso && make test
+sudo make cinnamon-iso && make test-cinnamon-iso</pre>
+      <p>The Cinnamon edition is built with <code>debootstrap</code> from the Ubuntu archive (needs root, <code>squashfs-tools</code> and <code>grub-efi-amd64-bin</code>). Lite needs <code>gcc gcc-multilib nasm make flex bison bc cpio libelf-dev grub-pc-bin xorriso mtools qemu-system-x86</code>. The first build compiles Linux and BusyBox (a few minutes). <code>make test</code> boots the ISO and runs the whole test suite.</p>
     </article>
   </div>
 </section>
 
 <section class="panel faq">
-  <h2><span class="num">08</span> Frequently asked slop</h2>
-  <details><summary>Is this a real operating system?</summary><p>Yes, more than ever: as of v0.5 it's a Linux distribution. It boots a real kernel, runs BusyBox init, gets an address over DHCP, and gives you a desktop, a shell, a language and a package manager we wrote. It does not, however, have a web browser, which is why you're reading this on yours.</p></details>
+  <h2><span class="num">09</span> Frequently asked slop</h2>
+  <details><summary>Is this a real operating system?</summary><p>As of 1.0, a whole desktop one: Cinnamon, an installer, apt and security updates, on the same Ubuntu 24.04 LTS base as Linux Mint 22. It does not, however, come with a web browser (Firefox is a snap on Ubuntu), so <code>sudo apt install epiphany-browser</code> or grab one from Flathub.</p></details>
+  <details><summary>Is it still your own OS if it's built on Ubuntu?</summary><p>Same deal as Linux Mint: the base system and the kernel are Ubuntu's, unmodified, from the Ubuntu archive. Ours are the desktop's look and defaults, the slop (slopsh, spm, SlopScript, every SlopDE app, the spm applet, the wallpaper, the icons) and the build. SlopOS Lite, in the same boot menu, is still the from-scratch-userland edition, and SlopOS Classic the from-scratch kernel.</p></details>
   <details><summary>Wait, you replaced your kernel with Linux?</summary><p>We promoted it. The from-scratch slopkernel still ships, frozen as <em>SlopOS Classic v0.4</em>, the third entry in the boot menu. Linux gets us real drivers, real ptys and a real <code>/proc</code>, so SlopDE could become a real desktop: one process per terminal window, a Task Manager, and programs that don't know they're running inside slop.</p></details>
   <details><summary>Why is it called SlopOS?</summary><p>Because the internet is full of slop and we decided to make ours on purpose, with care, and tests.</p></details>
   <details><summary>Wait, it has a desktop?</summary><p>Yes: SlopDE 2.0, a window manager, a start menu and eight apps, all drawn pixel by pixel by our own code onto <code>/dev/fb0</code>. The fonts are Inter and Spleen, baked into the binary at build time. If your machine has no framebuffer it falls back to the text console.</p></details>
-  <details><summary>Is it Cinnamon compatible?</summary><p>Yes, two ways. SlopOS's apps install on Linux Mint (or any Cinnamon desktop) as a <code>.deb</code>, as real Cinnamon windows with an spm panel applet; CI installs it with <code>apt</code> and loads the applet in a real Cinnamon 6 session on every push. And SlopDE runs inside a Cinnamon window. What it isn't: Cinnamon running <em>on</em> the SlopOS ISO, which would need X11, GTK and about a gigabyte of packages the 11 MB image doesn't have.</p></details>
-  <details><summary>Does it run Linux programs?</summary><p>It <em>is</em> Linux. Any static i386 binary runs. There is no dynamic loader or glibc on the ISO, so dynamically linked programs are politely refused.</p></details>
-  <details><summary>Does my stuff survive a reboot?</summary><p>No. The whole system is an initramfs in RAM. Think of it as an OS that respects your privacy by forgetting everything.</p></details>
+  <details><summary>Is it Cinnamon compatible?</summary><p>It <em>is</em> Cinnamon. SlopOS {{VERSION}}'s desktop is Cinnamon 6, and if you already run Linux Mint you can keep it and add just the SlopOS apps with the <code>.deb</code>. The one place without Cinnamon is SlopOS Lite: 11 MB has no room for X11 and GTK, so it keeps SlopDE.</p></details>
+  <details><summary>Does SlopOS Lite run Linux programs?</summary><p>It <em>is</em> Linux. Any static i386 binary runs. There is no dynamic loader or glibc on the ISO, so dynamically linked programs are politely refused.</p></details>
+  <details><summary>Does my stuff survive a reboot?</summary><p>Once SlopOS {{VERSION}} is installed, yes. In the live session and in SlopOS Lite, no: everything you change lives in RAM. Think of it as an OS that respects your privacy by forgetting everything.</p></details>
   <details><summary>Can I add a package?</summary><p>Yes. A port is a folder with a <code>SLOPBUILD</code> file and some <code>.slop</code> sources. Add it under <code>ports/</code> and open a pull request; CI builds it into the next ISO.</p></details>
-  <details><summary>"NO MISTAKE"?</summary><p>Every push boots the ISO in QEMU and drives it through ~150 checks: Linux booting, DHCP, the shell, tab completion, the editor, every port building from source, the games, error handling, Ctrl-C, garbage collection and memory leaks. Then a robot moves the mouse around SlopDE, types into a terminal, opens the Slop Store, installs a package and checks the Task Manager. It also boots SlopOS Classic. If anything fails, nothing ships.</p></details>
+  <details><summary>"NO MISTAKE"?</summary><p>Every push boots the ISO in QEMU and drives it through ~150 checks: Linux booting, DHCP, the shell, tab completion, the editor, every port building from source, the games, error handling, Ctrl-C, garbage collection and memory leaks. Then a robot moves the mouse around SlopDE, types into a terminal, opens the Slop Store, installs a package and checks the Task Manager. It also boots SlopOS Classic. Then the Cinnamon edition is built, its boot menu checked under BIOS and UEFI, and the live desktop boots and tests itself. If anything fails, nothing ships.</p></details>
 </section>
 </main>
 
 <footer>
   <p>SlopOS {{VERSION}} · build <code>{{COMMIT}}</code> · {{DATE}} · GPL-3.0 ·
+     the Cinnamon edition is built from <a href="https://ubuntu.com">Ubuntu</a> 24.04 LTS packages and <a href="https://github.com/linuxmint/cinnamon">Cinnamon</a> (GPL), installer by <a href="https://calamares.io">Calamares</a> (GPL-3.0); SlopOS is not affiliated with Canonical or Linux Mint ·
      ships <a href="https://kernel.org">Linux</a> 6.17 and <a href="https://busybox.net">BusyBox</a> 1.36.1 (GPL-2.0, built unmodified from upstream source by <code>scripts/</code>) ·
      in-browser demo by <a href="https://github.com/copy/v86">v86</a> (BSD-2-Clause) with SeaBIOS (LGPL) ·
      fonts: <a href="https://rsms.me/inter/">Inter</a> &amp; <a href="https://github.com/fcambus/spleen">Spleen</a> (OFL / BSD)</p>

@@ -1,0 +1,3 @@
+#!/bin/sh
+# launch the SlopOS installer (Calamares) from the live session
+exec sudo -E calamares "$@"

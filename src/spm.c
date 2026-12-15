@@ -345,8 +345,8 @@ static int install_port(port *p, int force) {
     kprintf("spm: %d package(s) built and installed. ", installed_now);
     console_set_color(c);
     if (!strcmp(p->type, "bin") && slop_hosted && !p_bin_on_path)
-        kprintf("run it with: %s\nnote: %s isn't on your PATH yet. log out and back in (Linux Mint adds it\n"
-                "      automatically once it exists), or run it as %s/%s\n", p->name, p_bin, p_bin, p->name);
+        kprintf("run it with: %s/%s\n      (just %s from your next login on: your ~/.profile puts %s on PATH once it exists)\n",
+                p_bin, p->name, p->name, p_bin);
     else if (!strcmp(p->type, "bin")) kprintf("run it with: %s\n", p->name);
     else kprintf("use it in your programs with: use %s\n", p->name);
     return 0;

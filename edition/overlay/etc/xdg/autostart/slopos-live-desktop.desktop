@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=SlopOS live session
+Exec=/usr/lib/slopos/live-desktop
+NoDisplay=true
+OnlyShowIn=X-Cinnamon;

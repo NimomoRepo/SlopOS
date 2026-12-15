@@ -1,0 +1,45 @@
+#!/bin/bash
+# SlopOS boot self-test. Runs only when the kernel command line has
+# slopos.selftest (the CI boot test adds it), and reports on the serial port.
+out=/dev/ttyS0
+[ -w $out ] || out=/dev/console
+pass=0; fail=0
+say()  { echo "SLOPTEST $*" > $out; }
+ok()   { pass=$((pass+1)); say "ok    $1"; }
+bad()  { fail=$((fail+1)); say "FAIL  $1${2:+: $2}"; }
+# t NAME 'shell code': passes when the code (which may use the functions here) succeeds
+t()    { local name=$1; shift; if eval "$*" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi; }
+check(){ local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi; }
+waitfor(){ local t=$1; shift; for _ in $(seq "$t"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
+
+say "start (kernel $(uname -r))"
+check "os-release says SlopOS" grep -q '^NAME="SlopOS"' /etc/os-release
+check "LightDM is running" systemctl is-active lightdm
+if waitfor 900 pgrep -u slop -x cinnamon; then ok "Cinnamon is running as the live user (slop)"; else bad "Cinnamon is running as the live user (slop)"; fi
+CPID=$(pgrep -u slop -x cinnamon | head -1)
+check "hostname is slopbox" test "$(hostname)" = slopbox
+
+U=slop; H=/home/$U; UID_=$(id -u $U)
+# run as the live user, inside the desktop session's environment
+DESK=$(tr '\0' '\n' < /proc/$CPID/environ 2>/dev/null | sed -n 's/^XDG_CURRENT_DESKTOP=//p')
+as() { sudo -u $U env HOME=$H DISPLAY=:0 XAUTHORITY=$H/.Xauthority XDG_CURRENT_DESKTOP=$DESK \
+       DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UID_/bus "$@"; }
+if waitfor 180 grep -q "Loaded applet spm@slopos" $H/.xsession-errors; then ok "the spm applet loaded in the panel"; else bad "the spm applet loaded in the panel"; fi
+if grep -iE "error.*spm@slopos|spm@slopos.*error" $H/.xsession-errors >/dev/null; then bad "spm applet without errors" "$(grep -i spm@slopos $H/.xsession-errors | head -3)"; else ok "spm applet without errors"; fi
+t "Cinnamon theme is SlopOS" 'as gsettings get org.cinnamon.theme name | grep -q SlopOS'
+t "wallpaper is Slop Hills" 'as gsettings get org.cinnamon.desktop.background picture-uri | grep -q slop-hills'
+t "a window manager owns the screen" 'as xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"'
+if waitfor 300 as /usr/lib/slopos/screen-check; then ok "the desktop is on screen (wallpaper + panel)"; else bad "the desktop is on screen (wallpaper + panel)" "$(as /usr/lib/slopos/screen-check 2>&1)"; fi
+f=$(as slopfetch 2>&1); echo "$f" | sed 's/^/SLOPTEST   | /' > $out
+if echo "$f" | grep -q "OS: SlopOS 1.0"; then ok "slopfetch knows it is SlopOS 1.0"; else bad "slopfetch knows it is SlopOS 1.0"; fi
+if echo "$f" | grep -q "DE: Cinnamon"; then ok "slopfetch: DE is Cinnamon"; else bad "slopfetch: DE is Cinnamon"; fi
+if as spm -f install slopsay >/dev/null 2>&1 && as $H/.local/bin/slopsay booted >/dev/null 2>&1; then ok "spm builds and runs slopsay as the live user"; else bad "spm builds and runs slopsay as the live user"; fi
+as setsid slopde --app store </dev/null >/dev/null 2>&1 &
+if waitfor 30 eval 'as xwininfo -root -tree | grep -q slop-store'; then ok "the Slop Store opens as a Cinnamon window"; else bad "the Slop Store opens as a Cinnamon window"; fi
+check "the installer (Calamares) is there" test -x /usr/bin/calamares
+if waitfor 60 test -x $H/Desktop/slopos-install.desktop; then ok "\"Install SlopOS\" is on the live desktop"; else bad "\"Install SlopOS\" is on the live desktop"; fi
+sleep 20
+if [ -n "$CPID" ] && kill -0 "$CPID" 2>/dev/null; then ok "Cinnamon is still up (no crash, same process)"; else bad "Cinnamon is still up (no crash, same process)" "$(dmesg | grep -i segfault | tail -2)"; fi
+if dmesg | grep -q "cinnamon.*segfault"; then bad "no Cinnamon segfaults in the kernel log"; else ok "no Cinnamon segfaults in the kernel log"; fi
+say "done: $pass passed, $fail failed"
+if grep -q "slopos.selftest=poweroff" /proc/cmdline; then sleep 15; systemctl poweroff; fi

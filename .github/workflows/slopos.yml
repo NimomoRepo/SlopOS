@@ -112,9 +112,61 @@ jobs:
           spm -f install slopsay && ~/.local/bin/slopsay installed with apt
           sudo apt-get remove -y slopos
 
+  cinnamon-iso:
+    name: SlopOS Cinnamon edition (x86_64 live ISO)
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH" fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: slopos-iso
+          path: build
+
+      - name: Install debootstrap, squashfs, GRUB (BIOS + UEFI), QEMU and OVMF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends debootstrap squashfs-tools grub-pc-bin grub-efi-amd64-bin \
+            grub-common xorriso mtools qemu-system-x86 ovmf python3-pil
+          # let QEMU use KVM
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Build the ISO (Ubuntu 24.04 + Cinnamon + the slopos package + Calamares)
+        run: |
+          V=$(sed -n 's/.*SLOPOS_VERSION "v\(.*\)".*/\1/p' src/shell.h)
+          echo "CIN_ISO=build/slopos-$V-cinnamon-amd64.iso" >> "$GITHUB_ENV"
+          # SlopOS Lite rides along on the same ISO: take it from the Lite ISO
+          mkdir -p build/isodir && xorriso -osirrox on -indev build/slopos.iso -extract /boot build/isodir/boot
+          sudo scripts/build-cinnamon-iso.sh "build/slopos-$V-cinnamon-amd64.iso" build/slopos_*_amd64.deb build/isodir
+          cd build && sha256sum "slopos-$V-cinnamon-amd64.iso" | sudo tee "slopos-$V-cinnamon-amd64.iso.sha256"
+
+      - name: Boot it (BIOS + UEFI menus, then the live desktop's self-test)
+        run: python3 tests/cinnamon_iso_test.py "$CIN_ISO" build/cinnamon-shot.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slopos-cinnamon-iso
+          compression-level: 0
+          path: |
+            build/slopos-*-cinnamon-amd64.iso
+            build/slopos-*-cinnamon-amd64.iso.sha256
+            build/cinnamon-shot.png
+          if-no-files-found: ignore
+
   deploy:
     name: deploy website
-    needs: [build, cinnamon]
+    needs: [build, cinnamon, cinnamon-iso]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
@@ -132,7 +184,7 @@ jobs:
 
   release:
     name: publish release
-    needs: [build, cinnamon]
+    needs: [build, cinnamon, cinnamon-iso]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -141,9 +193,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: slopos-iso
+      - uses: actions/download-artifact@v4
+        with:
+          name: slopos-cinnamon-iso
       - uses: softprops/action-gh-release@v2
         with:
           files: |
+            slopos-*-cinnamon-amd64.iso
+            slopos-*-cinnamon-amd64.iso.sha256
             slopos.iso
             slopos_*_amd64.deb
           generate_release_notes: true

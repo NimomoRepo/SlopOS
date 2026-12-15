@@ -1,8 +1,10 @@
 NAME="SlopOS"
-VERSION="0.5 (Slop Hills)"
+VERSION="1.0 (Cinnamon Roll), Lite edition"
 ID=slopos
 ID_LIKE=linux
-PRETTY_NAME="SlopOS v0.5 (Slop Hills)"
-VERSION_ID="0.5"
+PRETTY_NAME="SlopOS v1.0 Lite"
+VERSION_ID="1.0"
+VARIANT="Lite"
+VARIANT_ID=lite
 HOME_URL="https://nimomorepo.github.io/SlopOS/"
 BUG_REPORT_URL="https://github.com/NimomoRepo/SlopOS/issues"

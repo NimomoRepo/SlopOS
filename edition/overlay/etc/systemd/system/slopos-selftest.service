@@ -1,0 +1,13 @@
+[Unit]
+Description=SlopOS boot self-test (only with slopos.selftest on the kernel command line)
+ConditionKernelCommandLine=|slopos.selftest
+ConditionKernelCommandLine=|slopos.selftest=poweroff
+After=lightdm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/slopos/selftest
+StandardOutput=journal+console
+
+[Install]
+WantedBy=graphical.target

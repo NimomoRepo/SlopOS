@@ -1,0 +1,15 @@
+#!/usr/bin/python3
+"""Is the desktop actually on screen? Sky blue at the top (Slop Hills), the dark panel at the bottom."""
+import sys
+import gi
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk
+
+root = Gdk.get_default_root_window()
+W, H = root.get_width(), root.get_height()
+pb = Gdk.pixbuf_get_from_window(root, 0, 0, W, H)
+px, rs, n = pb.get_pixels(), pb.get_rowstride(), pb.get_n_channels()
+at = lambda x, y: tuple(px[y * rs + x * n: y * rs + x * n + 3])
+sky, panel = at(W // 2, H // 12), at(W - W // 3, H - 6)
+print(f"{W}x{H} sky={sky} panel={panel}")
+sys.exit(0 if sky[2] > sky[0] + 40 and sum(panel) < 150 else 1)

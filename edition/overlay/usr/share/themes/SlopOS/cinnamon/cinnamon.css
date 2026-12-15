@@ -1,0 +1,57 @@
+/* SlopOS: Cinnamon's default theme, slopped. Dark glass, slop green. */
+@import url("/usr/share/cinnamon/theme/cinnamon.css");
+
+stage { font-family: Inter, sans-serif; }
+
+#panel {
+    background-color: rgba(14, 18, 22, 0.92);
+    height: 34px;
+}
+.panel-bottom { border-top: 1px solid rgba(76, 209, 55, 0.55); }
+.panel-top    { border-bottom: 1px solid rgba(76, 209, 55, 0.55); }
+#panel:highlight { background-color: #2f7d32; }
+
+.menu, .popup-menu-boxpointer {
+    background-color: rgba(18, 22, 26, 0.96);
+    -arrow-background-color: rgba(18, 22, 26, 0.96);
+    border-color: rgba(76, 209, 55, 0.6);
+    -arrow-border-color: rgba(76, 209, 55, 0.6);
+    border-radius: 10px;
+    -arrow-border-radius: 10px;
+}
+.popup-menu-item:active { background-color: #2f7d32; color: #ffffff; border-radius: 6px; }
+.popup-sub-menu { background-color: rgba(255, 255, 255, 0.04); }
+
+.menu-application-button-selected,
+.menu-category-button-selected,
+.menu-favorites-button:hover,
+.menu-places-button:hover {
+    background-gradient-direction: vertical;
+    background-gradient-start: #43b33a;
+    background-gradient-end: #2f7d32;
+    border-radius: 6px;
+    color: #ffffff;
+}
+.menu-search-box, .menu-search-box:focus { border-radius: 8px; }
+.menu-search-box:focus { border-color: #4cd137; }
+
+.grouped-window-list-item-box:focus,
+.grouped-window-list-item-box:active:focus:hover,
+.grouped-window-list-item-box:focus:hover {
+    background-gradient-direction: vertical;
+    background-gradient-start: rgba(76, 209, 55, 0.38);
+    background-gradient-end: rgba(47, 125, 50, 0.22);
+    box-shadow: inset 0px -2px 0px 0px #4cd137;
+}
+.grouped-window-list-item-box:active:hover {
+    background-gradient-start: rgba(76, 209, 55, 0.25);
+    background-gradient-end: rgba(47, 125, 50, 0.12);
+    box-shadow: inset 0px -2px 0px 0px rgba(76, 209, 55, 0.7);
+}
+.grouped-window-list-item-box:active { box-shadow: inset 0px -2px 0px 0px rgba(76, 209, 55, 0.45); }
+
+.switcher-list { background-color: rgba(18, 22, 26, 0.95); border-color: rgba(76, 209, 55, 0.6); }
+.switcher-list .item-box:selected { background: rgba(76, 209, 55, 0.35); }
+
+.notification, .cinnamon-osd { border-color: rgba(76, 209, 55, 0.6); }
+.calendar-today { background-color: #2f7d32; }

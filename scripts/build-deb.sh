@@ -19,7 +19,7 @@ cp "$HERE/rootfs/usr/share/doc/slopscript.txt" "$WORK/usr/share/slopos/doc/"
 
 # icons and the wallpaper, drawn by SlopDE itself
 T=$(mktemp -d)
-for app in desktop terminal shell tasks store files pad paint mines about; do
+for app in desktop terminal shell tasks store files pad paint mines about logo; do
     for size in 48 128 256; do
         d="$WORK/usr/share/icons/hicolor/${size}x${size}/apps"
         mkdir -p "$d"

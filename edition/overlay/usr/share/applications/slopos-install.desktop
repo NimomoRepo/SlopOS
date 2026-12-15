@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Install SlopOS
+GenericName=Install SlopOS to this computer
+Comment=Calamares, the system installer
+Exec=slopos-install
+Icon=slopos-logo
+Terminal=false
+StartupNotify=true
+Categories=System;
+Keywords=installer;calamares;install;

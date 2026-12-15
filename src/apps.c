@@ -622,7 +622,7 @@ static void about_paint(win *w, const gctx *g, int cw, int ch) {
     g_vgrad(g, 0, 0, cw, 120, 0x2f7ff5, 0x1552b5);
     draw_icon(g, IC_LOGO, 24, 22, 72);
     g_text(g, &font_ui_huge, 108, 26, "SlopOS", 0xffffff);
-    g_text(g, &font_ui, 110, 84, SLOPOS_VERSION "  with SlopDE 2.0 \"Slop Hills\"  -  a Linux distribution", 0xdbe9ff);
+    g_text(g, &font_ui, 110, 84, SLOPOS_VERSION " \"" SLOPOS_CODENAME "\"  with SlopDE 2.0  -  a Linux distribution", 0xdbe9ff);
     struct sysinfo si;
     sysinfo(&si);
     struct utsname u;
