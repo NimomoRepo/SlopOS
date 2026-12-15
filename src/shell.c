@@ -333,6 +333,7 @@ static void cmd_fetch(void) {
     if (slop_hosted && xdg && *xdg && (!sde || !strcmp(sde, "app")))
         ksnprintf(info[7], 80, "DE: %s (+ SlopDE apps)", host_de);
     else if (slop_hosted && xdg && *xdg) ksnprintf(info[7], 80, "DE: SlopDE, in a %s window", host_de);
+    else if (slop_hosted) ksnprintf(info[7], 80, "DE: none here (SlopDE apps: slopde --app)");
     else ksnprintf(info[7], 80, "DE: SlopDE");
     ksnprintf(info[8], 80, "Memory: %uMiB / %uMiB", (mt - ma) / 1024, mt / 1024);
     uint8_t c = console_get_color();
