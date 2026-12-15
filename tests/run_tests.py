@@ -9,6 +9,7 @@ import os, re, select, subprocess, sys, time
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1bc")
 VERSION = re.search(r'SLOPOS_VERSION\s+"([^"]+)"', open(os.path.join(os.path.dirname(__file__), "..", "src", "shell.h")).read()).group(1)
 PROMPT = re.compile(r"slop:[^\n]*> $")
+DESKTOP_UP = re.compile(r"\n?SlopDE: desktop is up \(\d+x\d+\)\n\n?")
 
 
 class Slop:
@@ -32,8 +33,10 @@ class Slop:
         else:
             self.raw = ""
         text = ANSI.sub("", raw).replace("\r", "")
-        self.buf += text
         self.log.append(text)
+        # SlopDE announces itself on the serial console when its desktop comes up, and that
+        # can land after a prompt; it is noise to the shell tests.
+        self.buf = DESKTOP_UP.sub("", self.buf + text)
         return True
 
     def wait_for(self, pattern, timeout=30):
