@@ -30,7 +30,8 @@ jobs:
 
       - name: Install toolchain
         run: |
-          sudo apt-get update
+          # a third-party repo on the runner (e.g. packages.microsoft.com) being down must not fail the build
+          sudo apt-get update || true
           sudo apt-get install -y --no-install-recommends nasm gcc-multilib grub-pc-bin grub-common xorriso mtools qemu-system-x86 \
             flex bison bc cpio libelf-dev libx11-dev
 
@@ -99,7 +100,8 @@ jobs:
 
       - name: Install Cinnamon, Xvfb and xdotool
         run: |
-          sudo apt-get update
+          # a third-party repo on the runner (e.g. packages.microsoft.com) being down must not fail the build
+          sudo apt-get update || true
           sudo apt-get install -y --no-install-recommends cinnamon dbus-x11 xvfb xdotool x11-utils x11-apps desktop-file-utils
 
       - name: Run the apps on X11 and the spm applet in Cinnamon
@@ -134,7 +136,8 @@ jobs:
 
       - name: Install debootstrap, squashfs, GRUB (BIOS + UEFI), QEMU and OVMF
         run: |
-          sudo apt-get update
+          # a third-party repo on the runner (e.g. packages.microsoft.com) being down must not fail the build
+          sudo apt-get update || true
           sudo apt-get install -y --no-install-recommends debootstrap squashfs-tools grub-pc-bin grub-efi-amd64-bin \
             grub-common xorriso mtools qemu-system-x86 ovmf python3-pil
           # let QEMU use KVM
