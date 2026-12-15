@@ -10,8 +10,8 @@
 </head>
 <body>
 <div class="marquee" aria-hidden="true"><div class="marquee-track">
-  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW A LINUX DISTRO ★ LINUX 6.17 ★ YEAR OF THE SLOP DESKTOP ★ NOW WITH A PACKAGE MANAGER ★ TASK MANAGER INCLUDED ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE ★</span>
-  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW A LINUX DISTRO ★ LINUX 6.17 ★ YEAR OF THE SLOP DESKTOP ★ NOW WITH A PACKAGE MANAGER ★ TASK MANAGER INCLUDED ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW A LINUX DISTRO ★ LINUX 6.17 ★ YEAR OF THE SLOP DESKTOP ★ CINNAMON COMPATIBLE ★ NOW WITH A PACKAGE MANAGER ★ TASK MANAGER INCLUDED ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE ★</span>
+  <span>★ 100% SLOP ★ ZERO MISTAKES ★ AI-FREE ARTISANAL SLOP ★ BLOCKCHAIN-NATIVE (NOT REALLY) ★ NOW A LINUX DISTRO ★ LINUX 6.17 ★ YEAR OF THE SLOP DESKTOP ★ CINNAMON COMPATIBLE ★ NOW WITH A PACKAGE MANAGER ★ TASK MANAGER INCLUDED ★ ANTI-ALIASED SLOP ★ GLUTEN-FREE KERNEL ★ RUNS IN YOUR BROWSER ★ WEB-SCALE ★</span>
 </div></div>
 
 <header class="hero">
@@ -34,6 +34,7 @@
   <div class="cta">
     <a class="btn btn-big" href="slopos.iso" download>⬇ Download slopos.iso <small>{{ISO_SIZE}} · {{VERSION}}</small></a>
     <a class="btn btn-alt" href="#demo">▶ Boot it in your browser</a>
+    <a class="btn btn-ghost" href="#cinnamon">🌿 On Linux Mint? Get the .deb</a>
     <a class="btn btn-ghost" href="https://github.com/NimomoRepo/SlopOS">★ Source on GitHub</a>
   </div>
   <p class="sha">sha256 <code>{{ISO_SHA256}}</code> · <a href="slopos.iso.sha256">.sha256</a></p>
@@ -95,8 +96,30 @@
   <p>Prefer a plain console? Pick <em>console only</em> in the boot menu, or type <code>startx</code> to get back to the desktop after logging off. <kbd>Ctrl+Alt+F2</kbd> still gets you a BusyBox shell on a VT, like any Linux box.</p>
 </section>
 
+<section class="panel" id="cinnamon">
+  <h2><span class="num">03</span> On Linux Mint? SlopOS for Cinnamon</h2>
+  <p>Don't want to reboot into slop? Bring the slop to you. The <code>slopos</code> package puts SlopOS's shell, spm, SlopScript and the SlopDE apps on any
+     amd64 Linux Mint, Ubuntu or Debian desktop, and it's tested against a real <strong>Cinnamon</strong> session on every push. Each app gets its own Cinnamon window,
+     menu entry and icon; the Slop Store builds packages from source into <code>~/.local/bin</code>, so nothing ever needs root.</p>
+  <div class="cta">
+    <a class="btn btn-big" href="{{DEB_NAME}}" download>⬇ Download {{DEB_NAME}} <small>{{DEB_SIZE}} · amd64 · needs only libc + libX11</small></a>
+  </div>
+  <p class="sha">sha256 <code>{{DEB_SHA256}}</code> · <a href="{{DEB_NAME}}.sha256">.sha256</a></p>
+<pre class="term">sudo apt install ./{{DEB_NAME}}</pre>
+  <figure class="shot big"><img src="img/cinnamon.webp" width="1600" height="1000" alt="slopsh, the Slop Store and the Task Manager as Cinnamon windows, on the Slop Hills wallpaper" loading="lazy">
+    <figcaption>slopsh, the Slop Store and the Task Manager on Cinnamon 6, over the Slop Hills wallpaper.</figcaption></figure>
+  <div class="grid">
+    <article class="card hot"><h3>Real Cinnamon windows</h3><p><code>slopde --app store</code>, <code>tasks</code>, <code>terminal</code>, <code>files</code>, <code>pad</code>, <code>paint</code>, <code>mines</code>: each SlopDE app opens as its own X11 window with Cinnamon's title bar, its own panel button and icon. Your keyboard layout just works.</p></article>
+    <article class="card"><h3>The spm applet</h3><p>Right-click the panel, <em>Applets</em>, add <strong>spm</strong>. Every port is in its menu: click to build it from source (in a terminal window, with the full wall of output), or to run it once it's installed.</p></article>
+    <article class="card"><h3>Menu, icons, wallpaper</h3><p>8 entries in the Cinnamon menu (System, Graphics, Games…), icons drawn by SlopDE itself, and <em>Slop Hills</em> in System Settings → Backgrounds.</p></article>
+    <article class="card"><h3>The whole SlopDE, in a window</h3><p><code>slopde</code> (or <code>startx</code> in slopsh) runs the complete desktop, taskbar and start menu included, inside a resizable Cinnamon window. Desktop-ception.</p></article>
+    <article class="card"><h3>Polite</h3><p>spm writes only to <code>~/.local/bin</code> and <code>~/.local/share/slopos</code>. <code>reboot</code> in slopsh refuses to touch your real computer. The Task Manager shows your own processes.</p></article>
+  </div>
+  <figure class="shot" style="max-width:260px;margin:24px auto 0"><img src="img/cinnamon-applet.webp" width="300" height="600" alt="The spm applet menu in the Cinnamon panel: every port, click to build or run" loading="lazy"><figcaption>The spm applet</figcaption></figure>
+</section>
+
 <section class="panel">
-  <h2><span class="num">03</span> What's in the box</h2>
+  <h2><span class="num">04</span> What's in the box</h2>
   <p>The kernel and the core utilities are borrowed, built from source by our own scripts. Everything you actually see and touch is ours.</p>
   <div class="grid">
     <article class="card hot"><h3>Linux 6.17</h3><p>Built from source for i386 by <code>scripts/build-linux.sh</code>, from <code>tinyconfig</code> plus a slop config fragment: framebuffer, evdev, ptys, e1000 networking. <code>uname -r</code> says <code>6.17.0-slop</code>. The whole kernel is under 2 MB.</p></article>
@@ -110,7 +133,7 @@
 </section>
 
 <section class="panel">
-  <h2><span class="num">04</span> spm: compile your slop from source</h2>
+  <h2><span class="num">05</span> spm: compile your slop from source</h2>
 <pre class="term"><span class="p">slop:/home&gt;</span> spm install slopsay
 <span class="y">==&gt;</span> <b>Building libslop 1.0 (lib)</b>
 <span class="c">  -&gt;</span> source: /usr/ports/libslop
@@ -151,7 +174,7 @@ checking whether the slop is fresh... yes
 </section>
 
 <section class="panel">
-  <h2><span class="num">05</span> SlopScript in 20 seconds</h2>
+  <h2><span class="num">06</span> SlopScript in 20 seconds</h2>
 <pre class="code"><span class="k">use</span> libslop                      <span class="cm"># linked in by spm at build time</span>
 
 <span class="k">func</span> fib(n)
@@ -169,7 +192,7 @@ checking whether the slop is fresh... yes
 </section>
 
 <section class="panel">
-  <h2><span class="num">06</span> Install the slop</h2>
+  <h2><span class="num">07</span> Install the slop</h2>
   <div class="grid two">
     <article class="card">
       <h3>QEMU (recommended)</h3>
@@ -179,6 +202,11 @@ checking whether the slop is fresh... yes
     <article class="card">
       <h3>VirtualBox / VMware</h3>
       <p>New VM → type <em>Linux</em> / <em>Other Linux (32-bit)</em>, 256 MB of RAM, no disk needed. Attach <code>slopos.iso</code> as the optical drive and boot.</p>
+    </article>
+    <article class="card">
+      <h3>Linux Mint / Cinnamon (no reboot)</h3>
+<pre class="term">sudo apt install ./{{DEB_NAME}}</pre>
+      <p>Not the OS: its apps, shell and package manager, on your desktop. Find them in the menu, or run <code>slopde</code>. See <a href="#cinnamon">above</a>.</p>
     </article>
     <article class="card">
       <h3>A real PC (brave)</h3>
@@ -195,11 +223,12 @@ cd SlopOS && make iso && make test</pre>
 </section>
 
 <section class="panel faq">
-  <h2><span class="num">07</span> Frequently asked slop</h2>
+  <h2><span class="num">08</span> Frequently asked slop</h2>
   <details><summary>Is this a real operating system?</summary><p>Yes, more than ever: as of v0.5 it's a Linux distribution. It boots a real kernel, runs BusyBox init, gets an address over DHCP, and gives you a desktop, a shell, a language and a package manager we wrote. It does not, however, have a web browser, which is why you're reading this on yours.</p></details>
   <details><summary>Wait, you replaced your kernel with Linux?</summary><p>We promoted it. The from-scratch slopkernel still ships, frozen as <em>SlopOS Classic v0.4</em>, the third entry in the boot menu. Linux gets us real drivers, real ptys and a real <code>/proc</code>, so SlopDE could become a real desktop: one process per terminal window, a Task Manager, and programs that don't know they're running inside slop.</p></details>
   <details><summary>Why is it called SlopOS?</summary><p>Because the internet is full of slop and we decided to make ours on purpose, with care, and tests.</p></details>
   <details><summary>Wait, it has a desktop?</summary><p>Yes: SlopDE 2.0, a window manager, a start menu and eight apps, all drawn pixel by pixel by our own code onto <code>/dev/fb0</code>. The fonts are Inter and Spleen, baked into the binary at build time. If your machine has no framebuffer it falls back to the text console.</p></details>
+  <details><summary>Is it Cinnamon compatible?</summary><p>Yes, two ways. SlopOS's apps install on Linux Mint (or any Cinnamon desktop) as a <code>.deb</code>, as real Cinnamon windows with an spm panel applet; CI installs it with <code>apt</code> and loads the applet in a real Cinnamon 6 session on every push. And SlopDE runs inside a Cinnamon window. What it isn't: Cinnamon running <em>on</em> the SlopOS ISO, which would need X11, GTK and about a gigabyte of packages the 11 MB image doesn't have.</p></details>
   <details><summary>Does it run Linux programs?</summary><p>It <em>is</em> Linux. Any static i386 binary runs. There is no dynamic loader or glibc on the ISO, so dynamically linked programs are politely refused.</p></details>
   <details><summary>Does my stuff survive a reboot?</summary><p>No. The whole system is an initramfs in RAM. Think of it as an OS that respects your privacy by forgetting everything.</p></details>
   <details><summary>Can I add a package?</summary><p>Yes. A port is a folder with a <code>SLOPBUILD</code> file and some <code>.slop</code> sources. Add it under <code>ports/</code> and open a pull request; CI builds it into the next ISO.</p></details>

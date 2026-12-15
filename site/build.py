@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Assemble the SlopOS website into build/site.
 
-usage: build.py <iso> <v86-dir> <out-dir>
+usage: build.py <iso> <v86-dir> <out-dir> [<deb>]
 The ports table, ISO size and checksum are generated from the repository."""
 import hashlib, html, os, shutil, subprocess, sys, datetime
 
 iso, v86, out = sys.argv[1:4]
+deb = sys.argv[4] if len(sys.argv) > 4 else None
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(here)
 
@@ -55,6 +56,14 @@ subs = {
     "{{ISO_SHA256}}": sha, "{{COMMIT}}": commit,
     "{{DATE}}": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
 }
+if deb:
+    with open(deb, "rb") as f:
+        ddata = f.read()
+    subs["{{DEB_NAME}}"] = os.path.basename(deb)
+    subs["{{DEB_SIZE}}"] = f"{len(ddata) // 1024} KB"
+    subs["{{DEB_SHA256}}"] = hashlib.sha256(ddata).hexdigest()
+else:
+    subs["{{DEB_NAME}}"], subs["{{DEB_SIZE}}"], subs["{{DEB_SHA256}}"] = "slopos_amd64.deb", "?", "(not built)"
 for k, v in subs.items():
     page = page.replace(k, v)
 with open(os.path.join(out, "index.html"), "w") as f:
@@ -65,6 +74,10 @@ shutil.copytree(os.path.join(here, "img"), os.path.join(out, "img"))
 shutil.copy(iso, os.path.join(out, "slopos.iso"))
 with open(os.path.join(out, "slopos.iso.sha256"), "w") as f:
     f.write(f"{sha}  slopos.iso\n")
+if deb:
+    shutil.copy(deb, os.path.join(out, os.path.basename(deb)))
+    with open(os.path.join(out, os.path.basename(deb) + ".sha256"), "w") as f:
+        f.write(f"{subs['{{DEB_SHA256}}']}  {os.path.basename(deb)}\n")
 for name in ("libv86.js", "v86.wasm", "seabios.bin", "vgabios.bin", "LICENSE"):
     shutil.copy(os.path.join(v86, name), os.path.join(out, "v86", name))
 open(os.path.join(out, ".nojekyll"), "w").close()

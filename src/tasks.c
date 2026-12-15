@@ -1,6 +1,7 @@
 /* SlopDE Task Manager: real Linux processes from /proc, CPU and memory
  * graphs, and an End Task button that actually ends tasks. */
 #include "de_internal.h"
+#include "paths.h"
 #include "console.h"
 #include "lib.h"
 #include <stdlib.h>
@@ -8,8 +9,9 @@
 #include <signal.h>
 #include <dirent.h>
 #include <fcntl.h>
+#include <sys/stat.h>
 
-#define MAXP 256
+#define MAXP 1024
 #define HIST 60
 #define T_HEAD 176
 #define T_ROW 22
@@ -79,6 +81,11 @@ static void sample(tasks_st *s) {
     while (d && (e = readdir(d)) && s->n < MAXP) {
         if (!kisdigit(e->d_name[0])) continue;
         char path[64];
+        if (slop_hosted) {                           /* on a shared desktop: your own processes */
+            struct stat st;
+            ksnprintf(path, sizeof path, "/proc/%s", e->d_name);
+            if (stat(path, &st) || st.st_uid != getuid()) continue;
+        }
         ksnprintf(path, sizeof path, "/proc/%s/stat", e->d_name);
         if (slurp(path, buf, sizeof buf) <= 0) continue;
         char *lp = strchr(buf, '('), *rp = strrchr(buf, ')');
@@ -115,6 +122,8 @@ static void sample(tasks_st *s) {
             const char *b = cl;
             for (const char *x = cl; *x && *x != ' '; x++) if (*x == '/') b = x + 1;
             kstrlcpy(p->name, b, sizeof p->name);
+        } else if (slop_hosted) {
+            continue;                                /* on a full desktop, kernel threads are just noise */
         } else if (p->name[0] != '[') {             /* kernel threads */
             char k[48];
             ksnprintf(k, sizeof k, "[%s]", p->name);
@@ -169,7 +178,7 @@ static void tasks_paint(win *w, const gctx *g, int cw, int ch) {
         int active = (i == 0 && s->sort == 0) || (i == 4 && s->sort == 1) || (i == 3 && s->sort == 2);
         g_text(g, &font_ui_bold, cx[i], T_HEAD - 24, cols[i], active ? 0x1a64dc : 0x3a4656);
     }
-    ksnprintf(v, sizeof v, "%d processes", s->n);
+    ksnprintf(v, sizeof v, slop_hosted ? "%d of your processes" : "%d processes", s->n);
     g_text(g, &font_ui, 12, 118, v, 0x5a6778);
     int sel_ok = 0;
     for (int i = 0; i < s->n; i++) if (s->p[i].pid == s->sel_pid) sel_ok = 1;
@@ -241,6 +250,7 @@ static void tasks_key(win *w, int k) {
 }
 static void tasks_closed(win *w) { (void)w; tasks_win = 0; }
 void app_tasks(void) {
+    if (solo_spawn("tasks", 0)) return;
     if (tasks_win) { wm_restore(tasks_win); return; }
     win *w = wm_open("Task Manager", IC_TASKS, 620, 480);
     if (!w) return;
@@ -250,6 +260,7 @@ void app_tasks(void) {
     w->paint = tasks_paint; w->mouse = tasks_mouse; w->wheel = tasks_wheel; w->key = tasks_key; w->closed = tasks_closed;
     w->minw = 480; w->minh = 300;
     tasks_win = w;
+    if (slop_hosted) s->sort = 2;                     /* lots of processes: busiest first */
     sample(s);
 }
 int app_tick(void) {

@@ -1,0 +1,7 @@
+{
+    "uuid": "spm@slopos",
+    "name": "spm - Slop Package Manager",
+    "description": "Build and install SlopOS packages from source, right from your panel. Click an installed program to run it.",
+    "icon": "slopos-store",
+    "max-instances": 1
+}

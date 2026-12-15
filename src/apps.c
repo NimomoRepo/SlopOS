@@ -1,6 +1,7 @@
 /* SlopDE apps: My Slop, SlopPad, Slop Store, SlopPaint, Slopsweeper and
  * About. (Terminal is term.c, Task Manager is tasks.c.) */
 #include "de_internal.h"
+#include "paths.h"
 #include "console.h"
 #include "lib.h"
 #include "timer.h"
@@ -86,7 +87,7 @@ static void files_mouse(win *w, int x, int y, int btn, int down) {
     int cw, ch;
     wm_client_size(w, &cw, &ch);
     if (in_rect(x, y, 8, 7, 62, 26)) { char up[FS_PATH]; fs_parent(s->path, up); files_go(w, s, up); return; }
-    if (in_rect(x, y, 76, 7, 70, 26)) { files_go(w, s, "/home"); return; }
+    if (in_rect(x, y, 76, 7, 70, 26)) { files_go(w, s, p_home); return; }
     int view = ch - F_TOP - 26, n = files_count(s);
     if (x >= cw - 14 && y >= F_TOP && y < F_TOP + view) { s->scroll = ui_scrollbar_click(y, F_TOP + 2, view - 4, n * F_ROW, view, s->scroll); return; }
     if (y < F_TOP || y >= F_TOP + view) return;
@@ -112,6 +113,7 @@ static void files_key(win *w, int k) {
 }
 static void files_wheel(win *w, int dz) { files_st *s = w->st; s->scroll += dz * F_ROW * 3; }
 void app_files(const char *path) {
+    if (solo_spawn("files", path)) return;
     win *w = wm_open("My Slop", IC_FILES, 560, 420);
     if (!w) return;
     files_st *s = kcalloc(sizeof *s);
@@ -299,6 +301,7 @@ static void pad_wheel(win *w, int dz) {
 }
 static void pad_closed(win *w) { pad_st *p = w->st; kfree(p->buf); }
 void app_pad(const char *path) {
+    if (solo_spawn("pad", path)) return;
     win *w = wm_open("SlopPad", IC_PAD, 640, 460);
     if (!w) return;
     pad_st *p = kcalloc(sizeof *p);
@@ -412,6 +415,7 @@ static void store_key(win *w, int k) {
     if (k == K_PGUP) s->scroll -= 300;
 }
 void app_store(void) {
+    if (solo_spawn("store", 0)) return;
     win *w = wm_open("Slop Store", IC_STORE, 700, 520);
     if (!w) return;
     store_st *s = kcalloc(sizeof *s);
@@ -472,6 +476,7 @@ static void paint_mouse(win *w, int x, int y, int btn, int down) {
 }
 static void paint_closed(win *w) { paint_st *p = w->st; kfree(p->canvas.px); }
 void app_paint(void) {
+    if (solo_spawn("paint", 0)) return;
     win *w = wm_open("SlopPaint", IC_PAINT, PW + 40, PH + 45 + 30);
     if (!w) return;
     paint_st *p = kcalloc(sizeof *p);
@@ -602,6 +607,7 @@ static void mines_mouse(win *w, int x, int y, int btn, int down) {
     if (m->opened == MS_N * MS_N - MS_MINES) { m->won = 1; m->end = de_now(); }
 }
 void app_mines(void) {
+    if (solo_spawn("mines", 0)) return;
     win *w = wm_open("Slopsweeper", IC_MINES, MS_N * MS_CELL + 40, 60 + MS_N * MS_CELL + 36);
     if (!w) return;
     mines_st *m = kcalloc(sizeof *m);
@@ -643,6 +649,7 @@ static void about_mouse(win *w, int x, int y, int btn, int down) {
 }
 static void about_key(win *w, int k) { if (k == '\n' || k == 27) wm_close(w); }
 void app_about(void) {
+    if (solo_spawn("about", 0)) return;
     win *w = wm_open("About SlopOS", IC_ABOUT, 480, 330);
     if (!w) return;
     w->resizable = 0;

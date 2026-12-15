@@ -26,6 +26,8 @@ struct win {
 };
 
 extern int scr_w, scr_h;
+extern int de_solo;                 /* `slopde --app`: one app in its own host window */
+int solo_spawn(const char *app, const char *arg);   /* in solo mode: open that app as its own process; 1 if it did */
 
 win *wm_open(const char *title, int icon, int cw, int ch);
 void wm_close(win *w);

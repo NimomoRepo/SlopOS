@@ -2,6 +2,7 @@
  * Every Terminal window is its own Linux process (slopsh, sh, vi, top...)
  * talking to us through /dev/ptmx. */
 #include "de_internal.h"
+#include "paths.h"
 #include "console.h"
 #include "lib.h"
 #include <stdlib.h>
@@ -401,7 +402,7 @@ static win *open_term(const char *title, char *const argv[], int hold, int cols,
         for (int fd = 3; fd < 256; fd++) close(fd);
         signal(SIGPIPE, SIG_DFL); signal(SIGCHLD, SIG_DFL);
         setenv("TERM", "linux", 1);
-        setenv("SLOPDE", "1", 1);
+        setenv("SLOPDE", de_solo ? "app" : "1", 1);
         unsetenv("COLUMNS"); unsetenv("LINES");
         execv(argv[0], argv);
         dprintf(2, "can't run %s\n", argv[0]);
@@ -416,15 +417,28 @@ static win *open_term(const char *title, char *const argv[], int hold, int cols,
 
 /* public: the Terminal app, BusyBox sh, and "run this command for me" */
 win *app_terminal(void) {
-    static char *argv[] = { "/usr/bin/slopsh", 0 };
+    if (solo_spawn("terminal", 0)) return 0;
+    char *argv[] = { (char *)p_self, 0 };
     return open_term("Terminal - slopsh", argv, 0, 90, 28);
 }
 win *app_linux_shell(void) {
+    if (solo_spawn("shell", 0)) return 0;
+    if (slop_hosted) {                     /* on your own distro: your own shell */
+        const char *sh = getenv("SHELL");
+        if (!sh || !*sh || !strcmp(sh, p_self)) sh = "/bin/bash";
+        if (access(sh, X_OK)) sh = "/bin/sh";
+        const char *b = strrchr(sh, '/');
+        char title[64];
+        ksnprintf(title, sizeof title, "Linux Shell - %s", b ? b + 1 : sh);
+        char *av[] = { (char *)sh, "-l", 0 };
+        return open_term(title, av, 0, 90, 28);
+    }
     static char *argv[] = { "/bin/sh", "-l", 0 };
     return open_term("Linux Shell - sh", argv, 0, 90, 28);
 }
 win *term_run(const char *title, const char *cmdline) {
-    char *argv[] = { "/usr/bin/slopsh", "-c", (char *)cmdline, 0 };
+    if (solo_spawn("run", cmdline)) return 0;
+    char *argv[] = { (char *)p_self, "-c", (char *)cmdline, 0 };
     return open_term(title, argv, 1, 90, 26);
 }
 void term_inject(const char *cmd) {

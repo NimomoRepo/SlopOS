@@ -7,6 +7,7 @@
 #include "spm.h"
 #include "slopscript.h"
 #include "de.h"
+#include "paths.h"
 #include <time.h>
 #include <unistd.h>
 
@@ -18,6 +19,7 @@ static const char *base(const char *p) {
 int main(int argc, char **argv) {
     char here;
     stack_top = (uintptr_t)&here;
+    paths_init();
     timer_init();
     rng_seed((uint32_t)time(0) ^ (uint32_t)getpid() << 16);
     fs_init();

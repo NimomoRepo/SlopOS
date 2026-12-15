@@ -32,7 +32,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends nasm gcc-multilib grub-pc-bin grub-common xorriso mtools qemu-system-x86 \
-            flex bison bc cpio libelf-dev
+            flex bison bc cpio libelf-dev libx11-dev
 
       - name: Cache the BusyBox build
         uses: actions/cache@v4
@@ -54,6 +54,9 @@ jobs:
           LINUX_CLEAN: 1
         run: make iso
 
+      - name: Build the .deb for Linux Mint / Cinnamon
+        run: make deb
+
       - name: Boot it in QEMU, run the test suite and click around SlopDE
         run: SLOP_LOG=build/test.log make test
 
@@ -66,6 +69,7 @@ jobs:
           name: slopos-iso
           path: |
             build/slopos.iso
+            build/slopos_*_amd64.deb
             build/test.log
           if-no-files-found: ignore
 
@@ -73,9 +77,44 @@ jobs:
         with:
           path: build/site
 
+  cinnamon:
+    name: .deb on a real Cinnamon desktop
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+          AUTH=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH" fetch -q --depth=1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: slopos-iso
+          path: build
+
+      - name: Install Cinnamon, Xvfb and xdotool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cinnamon dbus-x11 xvfb xdotool x11-utils x11-apps desktop-file-utils
+
+      - name: Run the apps on X11 and the spm applet in Cinnamon
+        run: python3 tests/host_test.py build/slopos_*_amd64.deb
+
+      - name: Install it for real (dpkg -i) and remove it again
+        run: |
+          sudo apt-get install -y ./build/slopos_*_amd64.deb
+          slopfetch
+          spm -f install slopsay && ~/.local/bin/slopsay installed with apt
+          sudo apt-get remove -y slopos
+
   deploy:
     name: deploy website
-    needs: build
+    needs: [build, cinnamon]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
@@ -93,7 +132,7 @@ jobs:
 
   release:
     name: publish release
-    needs: build
+    needs: [build, cinnamon]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     permissions:
@@ -104,5 +143,7 @@ jobs:
           name: slopos-iso
       - uses: softprops/action-gh-release@v2
         with:
-          files: slopos.iso
+          files: |
+            slopos.iso
+            slopos_*_amd64.deb
           generate_release_notes: true

@@ -6,11 +6,10 @@
 #include "fs.h"
 #include "slopscript.h"
 #include "timer.h"
+#include "paths.h"
 #include <sys/stat.h>
+#include <sys/utsname.h>
 
-#define PORTS "/usr/ports"
-#define DB    "/var/spm"
-#define BINDIR "/usr/local/bin"
 #define MAXPKG 64
 #define SPM_SLOPC_VERSION "0.4"
 
@@ -85,12 +84,12 @@ static int parse_port(const char *dir, port *p, int quiet) {
 static int find_port(const char *name, port *p) {
     char dir[FS_PATH];
     if (!valid_name(name)) return -1;
-    ksnprintf(dir, sizeof dir, PORTS "/%s", name);
+    ksnprintf(dir, sizeof dir, "%s/%s", p_ports, name);
     return parse_port(dir, p, 1);
 }
 static fs_node *installed(const char *name) {
     char path[FS_PATH];
-    ksnprintf(path, sizeof path, DB "/%s", name);
+    ksnprintf(path, sizeof path, "%s/%s", p_db, name);
     return fs_lookup(path);
 }
 static void db_field(fs_node *f, const char *key, char *out, size_t n) {
@@ -191,13 +190,19 @@ static int build(port *p, int force) {
 
     /* "configure" */
     check_line("for a SlopScript compiler", "slopc " SPM_SLOPC_VERSION " (built in)");
-    check_line("build system type", "i386-slop-slopos");
+    {
+        struct utsname u;
+        char host[96];
+        uname(&u);
+        ksnprintf(host, sizeof host, slop_hosted ? "%s-slop-linux-gnu (guest slop on your distro)" : "%s-slop-slopos", u.machine);
+        check_line("build system type", host);
+    }
     check_line("whether the slop is fresh", "yes");
     {
-        char d[32], what[64], res[64];
+        char d[32], what[64], res[300];
         for (const char *s = p->depends; (s = word(s, d, sizeof d));) {
             ksnprintf(what, sizeof what, "for %s", d);
-            ksnprintf(res, sizeof res, "yes (/lib/%s.slop)", d);
+            ksnprintf(res, sizeof res, "yes (%s/%s.slop)", p_lib, d);
             check_line(what, res);
         }
     }
@@ -257,17 +262,17 @@ static int build(port *p, int force) {
     }
 
     char dest[FS_PATH];
-    if (!strcmp(p->type, "lib")) ksnprintf(dest, sizeof dest, "/lib/%s.slop", p->name);
-    else ksnprintf(dest, sizeof dest, BINDIR "/%s", p->name);
+    if (!strcmp(p->type, "lib")) ksnprintf(dest, sizeof dest, "%s/%s.slop", p_lib, p->name);
+    else ksnprintf(dest, sizeof dest, "%s/%s", p_bin, p->name);
     fs_node *out;
     if (!strcmp(p->type, "lib")) out = fs_write(dest, linked, strlen(linked));
     else {
         /* a real Linux executable: the kernel runs it through the SlopScript interpreter */
         size_t l = strlen(linked);
-        char *exe = kmalloc(l + 32);
+        char *exe = kmalloc(l + 600);
         out = 0;
         if (exe) {
-            ksnprintf(exe, 32, "#!/usr/bin/slopscript\n");
+            ksnprintf(exe, 600, "#!%s\n", p_slopscript);
             memcpy(exe + strlen(exe), linked, l + 1);
             out = fs_write(dest, exe, strlen(exe));
             kfree(exe);
@@ -282,7 +287,7 @@ static int build(port *p, int force) {
     char rec[400];
     ksnprintf(rec, sizeof rec, "name=%s\nversion=%s\ntype=%s\ndepends=%s\nfile=%s\nport=%s\n",
               p->name, p->version, p->type, p->depends, dest, p->dir);
-    ksnprintf(path, sizeof path, DB "/%s", p->name);
+    ksnprintf(path, sizeof path, "%s/%s", p_db, p->name);
     if (!fs_write(path, rec, strlen(rec))) { fail("could not record %s in the database", p->name, ""); return -1; }
     installed_now++;
     return 0;
@@ -291,7 +296,7 @@ static int build(port *p, int force) {
 /* ---------- commands ---------- */
 static int cmd_list(const char *filter) {
     fs_node *items[MAXPKG];
-    int n = fs_list(PORTS, items, MAXPKG);
+    int n = fs_list(p_ports, items, MAXPKG);
     int shown = 0;
     for (int i = 0; i < n; i++) {
         port p;
@@ -311,7 +316,7 @@ static int cmd_list(const char *filter) {
 }
 static int cmd_installed(void) {
     fs_node *items[MAXPKG];
-    int n = fs_list(DB, items, MAXPKG);
+    int n = fs_list(p_db, items, MAXPKG);
     if (!n) { kputs("nothing installed yet. try: spm install slopsay\n"); return 0; }
     for (int i = 0; i < n; i++) {
         char v[16], t[8];
@@ -339,7 +344,10 @@ static int install_port(port *p, int force) {
     console_set_color(0x0A);
     kprintf("spm: %d package(s) built and installed. ", installed_now);
     console_set_color(c);
-    if (!strcmp(p->type, "bin")) kprintf("run it with: %s\n", p->name);
+    if (!strcmp(p->type, "bin") && slop_hosted && !p_bin_on_path)
+        kprintf("run it with: %s\nnote: %s isn't on your PATH yet. log out and back in (Linux Mint adds it\n"
+                "      automatically once it exists), or run it as %s/%s\n", p->name, p_bin, p_bin, p->name);
+    else if (!strcmp(p->type, "bin")) kprintf("run it with: %s\n", p->name);
     else kprintf("use it in your programs with: use %s\n", p->name);
     return 0;
 }
@@ -364,7 +372,7 @@ static int cmd_remove(const char *name) {
     fs_node *rec = installed(name);
     if (!rec) { fail("%s is not installed%s", name, ""); return 1; }
     fs_node *items[MAXPKG];
-    int n = fs_list(DB, items, MAXPKG);
+    int n = fs_list(p_db, items, MAXPKG);
     for (int i = 0; i < n; i++) {
         char deps[128], d[32];
         db_field(items[i], "depends", deps, sizeof deps);
@@ -384,7 +392,7 @@ static int cmd_remove(const char *name) {
 static int cmd_new(const char *name) {
     if (!valid_name(name)) { fail("bad package name '%s' (letters, digits, '-', '_')", name, ""); return 1; }
     char dir[FS_PATH], path[FS_PATH], buf[512];
-    ksnprintf(dir, sizeof dir, "/home/ports/%s", name);
+    ksnprintf(dir, sizeof dir, "%s/%s", p_myports, name);
     if (fs_lookup(dir)) { fail("%s already exists", dir, ""); return 1; }
     if (fs_mkdir_p(dir)) { fail("could not create %s", dir, ""); return 1; }
     ksnprintf(path, sizeof path, "%s/SLOPBUILD", dir);
@@ -398,7 +406,7 @@ static int cmd_new(const char *name) {
 }
 
 int spm_main(int argc, char **argv) {
-    fs_mkdir_p(DB); fs_mkdir_p(BINDIR); fs_mkdir_p("/lib");
+    fs_mkdir_p(p_db); fs_mkdir_p(p_bin); fs_mkdir_p(p_lib);
     quiet_delays = 0;
     if (argc > 1 && !strcmp(argv[1], "-f")) { quiet_delays = 1; argc--; argv++; }
     const char *c = argc > 1 ? argv[1] : "help";
@@ -416,7 +424,7 @@ int spm_main(int argc, char **argv) {
     }
     if (!strcmp(c, "build")) { if (argc < 3) { kputs("usage: spm build <port-directory>\n"); return 1; } return cmd_build(argv[2]); }
     if (!strcmp(c, "new")) { if (argc < 3) { kputs("usage: spm new <name>\n"); return 1; } return cmd_new(argv[2]); }
-    kputs("spm - the Slop Package Manager (source-based, artisanal, free-range)\n\n"
+    kprintf("spm - the Slop Package Manager (source-based, artisanal, free-range)\n\n"
           "  spm list               ports you can install\n"
           "  spm search <word>      search names and descriptions\n"
           "  spm info <pkg>         details about a port\n"
@@ -424,15 +432,16 @@ int spm_main(int argc, char **argv) {
           "  spm reinstall <pkg>    rebuild and reinstall\n"
           "  spm remove <pkg>...    uninstall\n"
           "  spm installed          what's installed\n"
-          "  spm new <name>         start your own port in /home/ports/<name>\n"
+          "  spm new <name>         start your own port (in %s)\n"
           "  spm build <dir>        build and install a port from any directory\n"
-          "  spm -f <command>       fast mode: skip the dramatic pauses\n");
+          "  spm -f <command>       fast mode: skip the dramatic pauses\n", p_myports);
+    if (slop_hosted) kprintf("\nports: %s\nprograms go to %s, libraries to %s\n", p_ports, p_bin, p_lib);
     return strcmp(c, "help") ? 1 : 0;
 }
 
 int spm_list_ports(spm_pkg *out, int max) {
     fs_node *items[MAXPKG];
-    int n = fs_list(PORTS, items, MAXPKG), k = 0;
+    int n = fs_list(p_ports, items, MAXPKG), k = 0;
     for (int i = 0; i < n && k < max; i++) {
         port p;
         if (!items[i]->dir || parse_port(items[i]->path, &p, 1)) continue;

@@ -10,8 +10,12 @@ typedef struct { surface *s; int ox, oy, x0, y0, x1, y1; } gctx;
 
 extern int fb_ok, fb_w, fb_h;
 
-int fb_init(uint32_t addr, uint32_t pitch, uint32_t w, uint32_t h, uint32_t bpp,
+int fb_init(void *addr, uint32_t pitch, uint32_t w, uint32_t h, uint32_t bpp,
             int rpos, int gpos, int bpos);
+/* windowed backends (X11): the back buffer is pushed by a callback, not copied to hardware */
+typedef void (*fb_presenter)(const uint32_t *px, int stride, int x, int y, int w, int h);
+void fb_set_presenter(fb_presenter p);
+int fb_resize(int w, int h);
 surface *fb_back(void);
 void fb_present(void);
 void fb_present_rect(int x, int y, int w, int h);

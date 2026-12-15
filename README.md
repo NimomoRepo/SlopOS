@@ -9,6 +9,10 @@ straight onto `/dev/fb0`, with real terminals on ptys (one process per window, `
 Manager reading `/proc`, and DHCP networking. The original from-scratch kernel is frozen in `classic/` and still
 boots from the GRUB menu as *SlopOS Classic v0.4*.
 
+**Cinnamon compatible:** on Linux Mint (or any amd64 Debian/Ubuntu with Cinnamon), `sudo apt install ./slopos_0.5.0_amd64.deb`
+puts slopsh, spm, SlopScript and the SlopDE apps on your desktop as real Cinnamon windows, with menu entries, an spm panel
+applet and the Slop Hills wallpaper. See [SlopOS on Cinnamon](#slopos-on-cinnamon--linux-mint).
+
 **Website, download and in-browser demo: https://nimomorepo.github.io/SlopOS/**
 
 ![SlopDE](site/img/slopde.webp)
@@ -79,10 +83,34 @@ BIOS/CSM mode; the kernel only has drivers for common VM hardware.
 In SlopDE: <kbd>Ctrl+Alt+T</kbd> opens a terminal, <kbd>Alt+Tab</kbd> switches windows, <kbd>Alt+F4</kbd> closes
 one, the Windows key opens the start menu, <kbd>Ctrl+Alt+Del</kbd> logs off back to slopsh (`startx` to return).
 
+## SlopOS on Cinnamon / Linux Mint
+
+Not the OS, its apps. Download `slopos_0.5.0_amd64.deb` from the website or the release, then:
+
+```bash
+sudo apt install ./slopos_0.5.0_amd64.deb
+```
+
+![SlopOS apps on Cinnamon](site/img/cinnamon.webp)
+
+- **Menu:** SlopDE Desktop, slopsh Terminal, Slop Store, Task Manager, My Slop, SlopPad, SlopPaint, Slopsweeper.
+  Each opens as its own X11 window (Cinnamon's title bar, own panel button and icon); keyboard layouts work.
+- **From a terminal:** `slopde --app NAME` with `terminal`, `shell`, `run "CMD"`, `tasks`, `store`, `files`, `pad`,
+  `paint`, `mines`, `about`. `slopde` alone runs the whole SlopDE desktop in a resizable window.
+- **Applet:** right-click the panel → *Applets* → add **spm - Slop Package Manager**. It lists every port; click one to
+  build it (in a terminal window, full build output) or to run it once installed.
+- **Wallpaper:** *System Settings → Backgrounds → SlopOS → Slop Hills*.
+- **Per-user:** `slopsh`, `spm`, `slopscript` and `slopfetch` are in `/usr/bin`. spm builds into `~/.local/bin` and keeps its
+  libraries and database in `~/.local/share/slopos`, so it never needs root. Removing the package leaves those alone.
+- The Task Manager shows your own processes; `reboot` in slopsh refuses to reboot your real computer.
+
+It's the same source as the ISO, compiled natively for x86_64 against libX11 (`-DSLOP_HOST -DSLOP_X11`); CI
+installs the package with `apt` and loads the applet in a real Cinnamon 6 session on every push.
+
 ## Build it
 
 Needs `gcc` with `gcc-multilib`, `make`, `nasm`, `curl`, `bzip2`, `flex`, `bison`, `bc`, `cpio`, `libelf-dev`,
-`grub-pc-bin`, `xorriso`, `mtools`, `qemu-system-x86`.
+`grub-pc-bin`, `xorriso`, `mtools`, `qemu-system-x86`. The Cinnamon package also needs `libx11-dev` and `dpkg-deb`.
 
 ```bash
 make iso          # build/slopos.iso (downloads and builds Linux and BusyBox the first time, a few minutes)
@@ -90,6 +118,8 @@ make run-iso      # boot it in QEMU
 make run-serial   # boot the kernel + initramfs directly, shell on your terminal
 make run-classic  # boot SlopOS Classic
 make test         # boot the ISO, run the shell/Linux test suite (~150 checks) and the SlopDE GUI test
+make deb          # build/slopos_0.5.0_amd64.deb, the Cinnamon/Linux Mint package
+make test-host    # check the .deb: CLI, X11 apps under Xvfb, the applet in Cinnamon (if installed)
 make site         # build the website into build/site (needs npm + curl for v86)
 make serve        # ...and serve it on http://localhost:8000
 ```
@@ -119,10 +149,12 @@ Inside SlopOS: `spm list`, `spm info <pkg>`, `spm install <pkg>`, `spm remove <p
 src/        the SlopOS userland: slopsh, SlopDE (+ terminal emulator, Task Manager, apps), SlopScript, spm
 classic/    SlopOS Classic: the frozen v0.4 from-scratch kernel and its boot files
 fonts/      Inter and Spleen sources (baked into src/fonts.c by tools/genfonts.py)
-scripts/    Linux and BusyBox builds (+ the kernel config fragment)
+scripts/    Linux and BusyBox builds (+ the kernel config fragment), build-deb.sh for the Cinnamon package
+cinnamon/   the spm panel applet and the wallpaper list for Cinnamon
+tools/      font baker, pam2png (icons and wallpaper for the .deb)
 ports/      the ports tree (in the initramfs at /usr/ports)
 rootfs/     other files in the initramfs (/etc, init scripts, /home, docs)
-tests/      QEMU-driven integration tests (serial + mouse-driven GUI)
+tests/      QEMU-driven integration tests (serial + mouse-driven GUI), host_test.py for the .deb
 site/       the website
 ```
 
@@ -133,6 +165,7 @@ site/       the website
 - [x] Run real Linux binaries (static i386)
 - [x] Become a Linux distribution
 - [x] Real terminals on ptys, a Task Manager
+- [x] Cinnamon compatible (the apps, on Linux Mint)
 - [ ] A persistent filesystem on disk
 - [ ] Dynamically linked programs (a libc on the ISO)
 - [ ] Arrays in SlopScript

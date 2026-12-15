@@ -4,6 +4,7 @@
  * its own process on a pseudo-terminal. */
 #include "de.h"
 #include "de_internal.h"
+#include "paths.h"
 #include "console.h"
 #include "lib.h"
 #include "timer.h"
@@ -21,9 +22,14 @@
 #include <linux/fb.h>
 #include <linux/kd.h>
 #include <linux/input.h>
+#include "x11.h"
 
 int de_active;
 int scr_w, scr_h;
+int de_solo;                 /* one app, no desktop: `slopde --app NAME` in its own X11 window */
+static win *solo_win;
+static int use_x11;
+static char shown_title[64] __attribute__((unused));
 
 #define MAXWIN 24
 static win wins[MAXWIN];
@@ -307,7 +313,7 @@ static void desk_rect(int i, int *x, int *y) {
 }
 static void open_desk(int i) {
     switch (i) {
-    case 0: app_files("/home"); break;
+    case 0: app_files(p_home); break;
     case 1: app_terminal(); break;
     case 2: app_store(); break;
     case 3: app_pad(0); break;
@@ -350,17 +356,17 @@ static void menu_action(int h) {
     dirty = 1;
     switch (h) {
     case 0: app_terminal(); break;
-    case 1: app_files("/home"); break;
+    case 1: app_files(p_home); break;
     case 2: app_store(); break;
     case 3: app_pad(0); break;
     case 4: app_paint(); break;
     case 5: app_mines(); break;
     case 6: app_linux_shell(); break;
     case 7: app_tasks(); break;
-    case 10: app_files("/home"); break;
-    case 11: app_files("/usr/ports"); break;
-    case 12: app_files("/usr/local/bin"); break;
-    case 13: app_pad("/usr/share/doc/slopscript.txt"); break;
+    case 10: app_files(p_home); break;
+    case 11: app_files(p_ports); break;
+    case 12: app_files(p_bin); break;
+    case 13: app_pad(p_doc); break;
     case 14: term_inject("slopfetch; echo; uname -a; echo; free; echo; df -h /"); break;
     case 15: app_about(); break;
     case 20: de_logoff(); break;
@@ -521,6 +527,22 @@ static void draw_window(const gctx *g, win *w, int active) {
 
 static void render(void) {
     gctx g = g_screen();
+    if (de_solo) {
+        g_fill(&g, 0, 0, scr_w, scr_h, 0xf5f7fa);
+        win *f = wm_focused();
+        for (int i = 0; i < nz; i++) if (!z[i]->minimized) draw_window(&g, z[i], z[i] == f || z[i] == solo_win);
+        fb_present();
+#ifdef SLOP_X11
+        if (solo_win && solo_win->used && strcmp(shown_title, solo_win->title)) {
+            kstrlcpy(shown_title, solo_win->title, sizeof shown_title);
+            x11_title(shown_title);
+        }
+#endif
+        dirty = 0;
+        mouse_moved = 0;
+        last_render = de_now();
+        return;
+    }
     if (wall.px) g_blit(&g, 0, 0, &wall);
     else g_fill(&g, 0, 0, scr_w, scr_h, 0x2f6fd6);
     for (int i = 0; i < NDESK; i++) {
@@ -549,7 +571,7 @@ static void render(void) {
 /* ---------- input ---------- */
 static int hover_of(int px, int py) {   /* a cheap "what's under the mouse" key, to know when to repaint */
     if (menu_open) { int h = menu_hit(px, py); if (h != -1) return 1000 + h; }
-    if (py >= scr_h - TASKBAR_H) {
+    if (!de_solo && py >= scr_h - TASKBAR_H) {
         if (px < START_W) return 2000;
         win *t = task_hit(px, py);
         return t ? 3000 + (int)(t - wins) : 2999;
@@ -563,6 +585,7 @@ static int hover_of(int px, int py) {   /* a cheap "what's under the mouse" key,
         }
         return 5000 + i;
     }
+    if (de_solo) return 0;
     for (int i = 0; i < NDESK; i++) { int x, y; desk_rect(i, &x, &y); if (in_rect(px, py, x, y, 84, 84)) return 6000 + i; }
     return 0;
 }
@@ -587,7 +610,7 @@ static void press(int btn) {
         menu_open = 0; dirty = 1;
         if (my >= scr_h - TASKBAR_H && mx < START_W) return;
     }
-    if (my >= scr_h - TASKBAR_H) {
+    if (!de_solo && my >= scr_h - TASKBAR_H) {
         if (mx < START_W) { menu_open = 1; dirty = 1; return; }
         win *t = task_hit(mx, my);
         if (t) {
@@ -632,6 +655,7 @@ static void press(int btn) {
         return;
     }
     /* desktop */
+    if (de_solo) return;
     for (int i = 0; i < NDESK; i++) {
         int x, y;
         desk_rect(i, &x, &y);
@@ -716,6 +740,127 @@ int de_blink(void) { return (de_now() / 530) % 2 == 0; }
 
 /* ---------- lifecycle ---------- */
 static int quit, quit_code;
+
+/* In solo mode, every other app opens as its own process (and its own window
+ * on the host desktop) instead of as a window inside this one. */
+int solo_spawn(const char *app, const char *arg) {
+    if (!de_solo || !solo_win) return 0;
+    pid_t p = fork();
+    if (p == 0) {
+        setsid();
+        execl(p_slopde, "slopde", "--app", app, arg, (char *)0);
+        _exit(127);
+    }
+    return 1;
+}
+static void fit_solo(void) {
+    if (!solo_win || !solo_win->used) return;
+    /* the frame is off-screen: the host's window manager draws the real one */
+    solo_win->x = -BORDER; solo_win->y = -TITLE_H;
+    solo_win->w = scr_w + 2 * BORDER; solo_win->h = scr_h + TITLE_H + BORDER;
+    solo_win->maximized = 1;
+}
+__attribute__((unused)) static void de_resize(int w, int h) {
+    if (fb_resize(w, h)) return;
+    scr_w = w; scr_h = h;
+    if (!de_solo) { kfree(wall.px); wall.px = 0; make_wallpaper(); }
+    int bottom = de_solo ? scr_h : scr_h - TASKBAR_H;
+    for (int i = 0; i < MAXWIN; i++) {
+        win *x = &wins[i];
+        if (!x->used) continue;
+        if (x == solo_win) continue;
+        if (x->maximized) { x->x = 0; x->y = 0; x->w = scr_w; x->h = bottom; continue; }
+        if (x->w > scr_w) x->w = scr_w;
+        if (x->h > bottom) x->h = bottom;
+        if (x->x + x->w > scr_w) x->x = scr_w - x->w;
+        if (x->y + x->h > bottom) x->y = bottom - x->h;
+        if (x->x < 0) x->x = 0;
+        if (x->y < 0) x->y = 0;
+    }
+    fit_solo();
+    if (mx >= scr_w) mx = scr_w - 1;
+    if (my >= scr_h) my = scr_h - 1;
+    dirty = 1;
+}
+
+/* draw an icon with real transparency: once on black, once on white */
+static void icon_argb(int id, int size, uint32_t *out) {
+    surface a = { size, size, kmalloc((size_t)size * size * 4) }, b = { size, size, kmalloc((size_t)size * size * 4) };
+    gctx ga = { &a, 0, 0, 0, 0, size, size }, gb = { &b, 0, 0, 0, 0, size, size };
+    g_fill(&ga, 0, 0, size, size, 0x000000);
+    g_fill(&gb, 0, 0, size, size, 0xffffff);
+    draw_icon(&ga, id, 0, 0, size);
+    draw_icon(&gb, id, 0, 0, size);
+    for (int i = 0; i < size * size; i++) {
+        uint32_t k = a.px[i], w = b.px[i];
+        int al = 255 - (int)(((w >> 8) & 255) - ((k >> 8) & 255));
+        if (al < 0) al = 0;
+        if (al > 255) al = 255;
+        uint32_t px = 0;
+        if (al) for (int sh = 0; sh <= 16; sh += 8) { int c = (int)((k >> sh) & 255) * 255 / al; px |= (uint32_t)(c > 255 ? 255 : c) << sh; }
+        out[i] = (uint32_t)al << 24 | px;
+    }
+    kfree(a.px); kfree(b.px);
+}
+static int write_pam(const char *path, const uint32_t *px, int w, int h, int alpha) {
+    FILE *f = fopen(path, "wb");
+    if (!f) return 1;
+    fprintf(f, "P7\nWIDTH %d\nHEIGHT %d\nDEPTH %d\nMAXVAL 255\nTUPLTYPE %s\nENDHDR\n", w, h, alpha ? 4 : 3, alpha ? "RGB_ALPHA" : "RGB");
+    for (int i = 0; i < w * h; i++) {
+        uint8_t b[4] = { (uint8_t)(px[i] >> 16), (uint8_t)(px[i] >> 8), (uint8_t)px[i], (uint8_t)(px[i] >> 24) };
+        fwrite(b, 1, alpha ? 4 : 3, f);
+    }
+    return fclose(f) ? 1 : 0;
+}
+
+/* the apps `slopde --app NAME` can run on their own */
+static const struct { const char *name; int icon; const char *title; } solo_apps[] = {
+    { "terminal", IC_TERM, "Terminal" }, { "shell", IC_TERM, "Linux Shell" }, { "run", IC_TERM, "Terminal" },
+    { "tasks", IC_TASKS, "Task Manager" }, { "store", IC_STORE, "Slop Store" }, { "files", IC_FILES, "My Slop" },
+    { "pad", IC_PAD, "SlopPad" }, { "paint", IC_PAINT, "SlopPaint" }, { "mines", IC_MINES, "Slopsweeper" },
+    { "about", IC_ABOUT, "About SlopOS" }, { "desktop", IC_LOGO, "SlopDE" },
+};
+#define NSOLO ((int)(sizeof solo_apps / sizeof solo_apps[0]))
+static int solo_find(const char *n) { for (int i = 0; i < NSOLO; i++) if (!strcmp(solo_apps[i].name, n)) return i; return -1; }
+__attribute__((unused)) static void solo_launch(int i, const char *arg) {
+    switch (i) {
+    case 0: app_terminal(); break;
+    case 1: app_linux_shell(); break;
+    case 2: term_inject(arg ? arg : "slopfetch"); break;
+    case 3: app_tasks(); break;
+    case 4: app_store(); break;
+    case 5: app_files(arg ? arg : p_home); break;
+    case 6: app_pad(arg); break;
+    case 7: app_paint(); break;
+    case 8: app_mines(); break;
+    case 9: app_about(); break;
+    }
+}
+static int de_usage(void) {
+    dprintf(2, "usage: slopde                      the whole SlopDE desktop (full screen on SlopOS, a window elsewhere)\n"
+               "       slopde --app NAME [ARG]     one app in its own window: ");
+    for (int i = 0; i < NSOLO - 1; i++) dprintf(2, "%s%s", solo_apps[i].name, i < NSOLO - 2 ? " " : "\n");
+    dprintf(2, "       slopde --render-icon NAME SIZE FILE.pam\n"
+               "       slopde --render-wallpaper W H FILE.pam\n");
+    return 2;
+}
+static int de_render_cmd(int argc, char **argv) {
+    if (!strcmp(argv[1], "--render-icon") && argc == 5) {
+        int i = solo_find(argv[2]), size = atoi(argv[3]);
+        if (i < 0 || size < 8 || size > 1024) return de_usage();
+        uint32_t *px = kmalloc((size_t)size * size * 4);
+        icon_argb(solo_apps[i].icon, size, px);
+        return write_pam(argv[4], px, size, size, 1);
+    }
+    if (!strcmp(argv[1], "--render-wallpaper") && argc == 5) {
+        int w = atoi(argv[2]), h = atoi(argv[3]);
+        if (w < 320 || h < 240 || w > 8192 || h > 8192) return de_usage();
+        scr_w = w; scr_h = h;
+        make_wallpaper();
+        return wall.px ? write_pam(argv[4], wall.px, w, h, 0) : 1;
+    }
+    return de_usage();
+}
 int de_start(void) {
     if (!fb_ok) return -1;
     if (de_active) return 0;
@@ -728,7 +873,7 @@ int de_start(void) {
     de_active = 1;
     win *t = app_terminal();
     if (t) { t->x = scr_w > t->w + 140 ? 130 : 0; t->y = 30; }
-    balloon_until = de_now() + 12000;
+    balloon_until = de_now() + (use_x11 ? 6000 : 12000);
     dirty = 1;
     render();
     return 0;
@@ -742,6 +887,7 @@ void de_stop(void) {
 }
 void de_logoff(void) { quit = 1; quit_code = 0; }
 void de_poweroff(void) {
+    if (slop_hosted) { de_logoff(); return; }     /* a guest on your desktop: just close SlopDE */
     gctx g = g_screen();
     g_fill(&g, 0, 0, scr_w, scr_h, 0x000000);
     g_text_center(&g, &font_ui_big, 0, scr_h / 2 - 20, scr_w, "It is now safe to turn off your computer.", 0xf29200);
@@ -764,7 +910,7 @@ static int open_fb(void) {
     if (ioctl(fd, FBIOGET_VSCREENINFO, &v) || ioctl(fd, FBIOGET_FSCREENINFO, &f)) { close(fd); return -1; }
     void *p = mmap(0, f.smem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (p == MAP_FAILED) { close(fd); return -1; }
-    return fb_init((uint32_t)(uintptr_t)p, f.line_length, v.xres, v.yres, v.bits_per_pixel, (int)v.red.offset, (int)v.green.offset, (int)v.blue.offset);
+    return fb_init(p, f.line_length, v.xres, v.yres, v.bits_per_pixel, (int)v.red.offset, (int)v.green.offset, (int)v.blue.offset);
 }
 
 #define MAXIN 16
@@ -799,6 +945,7 @@ static const char kc_upper[64] = {
     'Z','X','C','V','B','N','M','<','>','?', 0, '*', 0, ' ',
 };
 static int shift, ctrl, alt, caps, meta;
+static void key_char(int code, int k);
 static void key_event(int code, int value) {
     int down = value != 0;
     switch (code) {
@@ -806,7 +953,7 @@ static void key_event(int code, int value) {
     case KEY_LEFTCTRL: case KEY_RIGHTCTRL: ctrl = down; return;
     case KEY_LEFTALT: case KEY_RIGHTALT: alt = down; return;
     case KEY_LEFTMETA: case KEY_RIGHTMETA:
-        if (!down && meta == 1) { menu_open = !menu_open; dirty = 1; }   /* tap the Windows key: start menu */
+        if (!down && meta == 1 && !de_solo && !use_x11) { menu_open = !menu_open; dirty = 1; }   /* tap the Windows key: start menu */
         meta = down ? 1 : 0;
         return;
     case KEY_CAPSLOCK: if (value == 1) caps = !caps; return;
@@ -833,6 +980,10 @@ static void key_event(int code, int value) {
         }
     }
     if (k < 0) return;
+    key_char(code, k);
+}
+static void key_char(int code, int k) {
+    if (meta) meta = 2;
     /* desktop shortcuts */
     if (alt && k == '\t') { cycle_windows(); return; }
     if (alt && code == KEY_F4) { win *f = wm_focused(); if (f) wm_close(f); return; }
@@ -883,32 +1034,111 @@ static void reap(void) {
     while ((pid = waitpid(-1, &st, WNOHANG)) > 0)
         for (int i = 0; i < MAXWIN; i++) if (wins[i].used && term_is(&wins[i]) && term_reaped(&wins[i], pid, st)) { dirty = 1; break; }
 }
+#ifdef SLOP_X11
+static int xbtn;
+static void x_key(int code, int down, int ch) {
+    if (code < 0) { shift = ctrl = alt = meta = 0; return; }
+    switch (code) {
+    case KEY_LEFTSHIFT: case KEY_RIGHTSHIFT: case KEY_LEFTCTRL: case KEY_RIGHTCTRL:
+    case KEY_LEFTALT: case KEY_RIGHTALT: case KEY_LEFTMETA: case KEY_RIGHTMETA:
+        key_event(code, down); return;
+    case KEY_CAPSLOCK: return;                     /* X already applied it to ch */
+    }
+    if (ch) key_char(code, ch);
+    else if (down && code >= KEY_CAPSLOCK) key_event(code, 1);   /* arrows, PgUp, Home, F-keys... */
+}
+static void x_motion(int x, int y) { de_mouse(x - mx, y - my, xbtn); }
+static void x_button(int x, int y, int bit, int down) { xbtn = down ? xbtn | bit : xbtn & ~bit; de_mouse(x - mx, y - my, xbtn); }
+static void x_wheel(int dz) { de_wheel(dz); }
+static void x_resize(int w, int h) { de_resize(w, h); }
+static void x_expose(void) { dirty = 1; }
+static void x_close(void) { quit = 1; quit_code = 0; }
+static const x11_handlers xh = { x_key, x_motion, x_button, x_wheel, x_resize, x_expose, x_close };
+
+static int open_x11(const char *app, const char *arg) {
+    int si = app ? solo_find(app) : -1;
+    if (app && si < 0) return de_usage();
+    if (si == NSOLO - 1) si = -1, app = 0;           /* --app desktop: the whole thing */
+    int w = 1024, h = 768;
+    char cls[48];
+    const char *title = "SlopDE";
+    int icon = IC_LOGO;
+    kstrlcpy(cls, "SlopDE", sizeof cls);
+    if (app) {
+        /* open the app first, against a big scratch screen, to learn the size it wants */
+        if (fb_resize(1600, 1200)) return 1;
+        fb_ok = 1; scr_w = 1600; scr_h = 1200 + TASKBAR_H;
+        de_solo = 1; de_active = 1;
+        setenv("SLOPDE", "app", 1);                 /* programs in our terminals: "you're in a host desktop" */
+        solo_launch(si, arg);
+        if (!nz) { dprintf(2, "slopde: %s didn't open\n", app); return 1; }
+        solo_win = z[nz - 1];
+        wm_client_size(solo_win, &w, &h);
+        title = solo_win->title;
+        icon = solo_apps[si].icon;
+        ksnprintf(cls, sizeof cls, "slop-%s", app);
+    }
+    uint32_t ic[48 * 48];
+    icon_argb(icon, 48, ic);
+    if (x11_open(w, h, title, cls, ic, 48)) { dprintf(2, "slopde: can't open the X display %s (need a 24-bit TrueColor screen)\n", getenv("DISPLAY")); return 1; }
+    kstrlcpy(shown_title, title, sizeof shown_title);
+    x11_size(&w, &h);
+    if (de_solo) { de_resize(w, h); mx = my = -1; }
+    else { scr_w = w; scr_h = h; }
+    return 0;
+}
+#endif
+
 int de_main(int argc, char **argv) {
-    (void)argc; (void)argv;
-    if (open_fb()) { dprintf(2, "slopde: no usable framebuffer (/dev/fb0)\n"); return 1; }
-    vt_fd = open("/dev/tty0", O_RDWR | O_CLOEXEC);
-    if (vt_fd >= 0) ioctl(vt_fd, KDSETMODE, KD_GRAPHICS);
-    open_inputs();
+    const char *app = 0, *arg = 0;
+    if (argc > 1 && !strncmp(argv[1], "--render-", 9)) return de_render_cmd(argc, argv);
+    if (argc > 1 && !strcmp(argv[1], "--app")) { if (argc < 3) return de_usage(); app = argv[2]; arg = argc > 3 ? argv[3] : 0; }
+    else if (argc > 1 && strcmp(argv[1], "--window")) return de_usage();
+#ifdef SLOP_X11
+    use_x11 = getenv("DISPLAY") && *getenv("DISPLAY") && (slop_hosted || app || access("/dev/fb0", W_OK));
+#endif
+    (void)arg;
+    if (app && !use_x11) { dprintf(2, "slopde: --app needs an X11 display ($DISPLAY)\n"); return 1; }
     signal(SIGPIPE, SIG_IGN);
     signal(SIGINT, on_signal); signal(SIGTERM, on_signal); signal(SIGHUP, on_signal);
     setenv("SLOPDE", "1", 1);
-    if (chdir(getenv("HOME") ? getenv("HOME") : "/home")) {}
+    if (chdir(p_home)) {}
     fs_init();
-    de_start();
-    struct pollfd pf[MAXIN + MAXWIN];
-    win *pw[MAXIN + MAXWIN];
+    if (use_x11) {
+#ifdef SLOP_X11
+        int r = open_x11(app, arg);
+        if (r) return r;
+#endif
+    } else {
+        if (open_fb()) { dprintf(2, "slopde: no usable framebuffer (/dev/fb0)%s\n", slop_hosted ? " and no X display" : ""); return 1; }
+        vt_fd = open("/dev/tty0", O_RDWR | O_CLOEXEC);
+        if (vt_fd >= 0) ioctl(vt_fd, KDSETMODE, KD_GRAPHICS);
+        open_inputs();
+    }
+    if (!de_solo) de_start();
+    else { dirty = 1; render(); }
+    struct pollfd pf[MAXIN + MAXWIN + 1];
+    win *pw[MAXIN + MAXWIN + 1];
     uint32_t last_blink_slot = 0;
-    int announced = 0;
+    int announced = slop_hosted;
     while (!quit) {
+#ifdef SLOP_X11
+        if (use_x11) { x11_pump(&xh); x11_flush(); }
+#endif
+        if (de_solo && (!solo_win || !solo_win->used)) break;   /* the app was closed */
         int n = 0;
         for (int i = 0; i < n_in; i++) { pf[n].fd = in_fd[i]; pf[n].events = POLLIN; pw[n] = 0; n++; }
+        int xi = -1;
+#ifdef SLOP_X11
+        if (use_x11) { xi = n; pf[n].fd = x11_fd(); pf[n].events = POLLIN; pw[n] = 0; n++; }
+#endif
         for (int i = 0; i < MAXWIN; i++)
             if (wins[i].used && term_is(&wins[i]) && term_fd(&wins[i]) >= 0) { pf[n].fd = term_fd(&wins[i]); pf[n].events = POLLIN; pw[n] = &wins[i]; n++; }
         uint32_t now = de_now();
         int timeout = dirty ? (int)(now - last_render >= 16 ? 0 : 16 - (now - last_render)) : 250;
         if (poll(pf, (nfds_t)n, timeout) > 0) {
             for (int i = 0; i < n; i++) {
-                if (!pf[i].revents) continue;
+                if (!pf[i].revents || i == xi) continue;
                 if (i < n_in) input_ready(i);
                 else if (pw[i]->used && term_io(pw[i])) dirty = 1;
             }
@@ -920,7 +1150,8 @@ int de_main(int argc, char **argv) {
         uint32_t slot = now / 530;
         if (f && term_is(f) && !f->minimized && slot != last_blink_slot) { last_blink_slot = slot; dirty = 1; }
         if (balloon_until && now >= balloon_until) { balloon_until = 0; dirty = 1; }
-        if (now - last_render > 2000) { rtc_time t; rtc_read(&t); if (t.min != last_min) dirty = 1; }
+        if (!de_solo && now - last_render > 2000) { rtc_time t; rtc_read(&t); if (t.min != last_min) dirty = 1; }
+        if (de_solo && now - last_render > 2000) dirty = 1;     /* e.g. the Store notices installs done by other windows */
         if (app_tick()) dirty = 1;
         if (dirty && now - last_render >= 16) {
             render();
@@ -933,6 +1164,7 @@ int de_main(int argc, char **argv) {
     }
     de_stop();
     reap();
+    if (use_x11) return quit_code;
     gctx g = g_screen();
     g_fill(&g, 0, 0, scr_w, scr_h, 0);
     fb_present();

@@ -7,13 +7,26 @@ static uint8_t *hw;
 static uint32_t hw_pitch, hw_bpp;
 static int rp, gp, bp, native;
 static surface back;
+static fb_presenter presenter;     /* set when the "screen" is an X11 window instead of /dev/fb0 */
 
-int fb_init(uint32_t addr, uint32_t pitch, uint32_t w, uint32_t h, uint32_t bpp, int rpos, int gpos, int bpos) {
+void fb_set_presenter(fb_presenter p) { presenter = p; }
+int fb_resize(int w, int h) {      /* the back buffer only: for windowed backends */
+    if (w < 64 || h < 64 || w > 8192 || h > 8192) return -1;
+    uint32_t *px = kmalloc((size_t)w * h * 4);
+    if (!px) return -1;
+    kfree(back.px);
+    back.px = px; back.w = w; back.h = h;
+    fb_w = w; fb_h = h;
+    memset32(back.px, 0, (size_t)w * h);
+    return 0;
+}
+
+int fb_init(void *addr, uint32_t pitch, uint32_t w, uint32_t h, uint32_t bpp, int rpos, int gpos, int bpos) {
     if ((bpp != 32 && bpp != 24) || w < 640 || h < 480 || w > 4096 || h > 4096) return -1;
     back.px = kmalloc(w * h * 4);
     if (!back.px) return -1;
     back.w = (int)w; back.h = (int)h;
-    hw = (uint8_t *)addr; hw_pitch = pitch; hw_bpp = bpp;
+    hw = addr; hw_pitch = pitch; hw_bpp = bpp;
     rp = rpos; gp = gpos; bp = bpos;
     native = bpp == 32 && rp == 16 && gp == 8 && bp == 0;
     fb_w = (int)w; fb_h = (int)h; fb_ok = 1;
@@ -44,12 +57,12 @@ static const char *cursor_img[] = {
 #define CUR_W 12
 static int cur_x = -1, cur_y = -1;
 void fb_cursor_hide(void) {
-    if (cur_x < 0) return;
+    if (presenter || cur_x < 0) return;
     fb_present_rect(cur_x, cur_y, CUR_W, CUR_H);
     cur_x = -1;
 }
 void fb_cursor_draw(int x, int y) {
-    if (!fb_ok) return;
+    if (!fb_ok || presenter) return;     /* in a window, the host draws the pointer */
     fb_cursor_hide();
     cur_x = x; cur_y = y;
     for (int r = 0; r < CUR_H; r++) {
@@ -70,6 +83,7 @@ void fb_present_rect(int x, int y, int w, int h) {
     if (x + w > fb_w) w = fb_w - x;
     if (y + h > fb_h) h = fb_h - y;
     if (w <= 0 || h <= 0) return;
+    if (presenter) { presenter(back.px, back.w, x, y, w, h); return; }
     for (int r = y; r < y + h; r++) hw_row(x, r, back.px + r * back.w + x, w);
 }
 void fb_present(void) {

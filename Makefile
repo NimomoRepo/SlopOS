@@ -18,6 +18,15 @@ QEMU    := qemu-system-i386 -m 256
 # the names slopsh answers to (it's a multi-call binary, like BusyBox)
 SLOP_NAMES := slopde startx spm slopscript slopfetch
 
+# the same userland for other distros (Linux Mint / Cinnamon): native, with an X11 window backend
+HOST_CFLAGS := -D_GNU_SOURCE -DSLOP_HOST -DSLOP_X11 -O2 -std=gnu11 -Wall -Wextra -Werror \
+               -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE
+HOST_LDFLAGS := -pie -Wl,-z,relro,-z,now -s
+HOST_OBJS := $(patsubst src/%.c,$(BUILD)/host/%.o,$(SRCS))
+HOST_BIN  := $(BUILD)/host/slopsh
+DEB_VERSION := $(patsubst v%,%,$(shell sed -n 's/.*SLOPOS_VERSION "\(.*\)".*/\1/p' src/shell.h)).0
+DEB       := $(BUILD)/slopos_$(DEB_VERSION)_amd64.deb
+
 # classic: the from-scratch kernel (v0.4), built as before
 C_CFLAGS  := -m32 -march=i686 -ffreestanding -fno-pic -fno-pie -fno-stack-protector -fno-builtin \
              -fno-tree-loop-distribute-patterns -fwrapv -nostdlib -O2 -std=gnu11 -Wall -Wextra -Werror
@@ -27,7 +36,7 @@ C_OBJS    := $(BUILD)/classic/boot.o $(BUILD)/classic/isr.o $(patsubst classic/s
 C_KERNEL  := $(BUILD)/classic/slopos.elf
 C_INITRD  := $(BUILD)/classic/initrd.tar
 
-.PHONY: all iso userland kernel classic run run-serial run-iso run-classic test clean site serve
+.PHONY: all iso userland kernel classic host deb run run-serial run-iso run-classic test test-host clean site serve
 
 all: iso
 userland: $(SLOPSH)
@@ -42,6 +51,17 @@ $(BUILD)/slop/%.o: src/%.c $(wildcard src/*.h)
 
 $(SLOPSH): $(OBJS)
 	$(CC) $(LDFLAGS) $(OBJS) -o $@
+
+# ---- the hosted build + .deb (for Cinnamon) ----
+host: $(HOST_BIN)
+deb: $(DEB)
+$(BUILD)/host/%.o: src/%.c $(wildcard src/*.h)
+	@mkdir -p $(@D)
+	$(CC) $(HOST_CFLAGS) -c $< -o $@
+$(HOST_BIN): $(HOST_OBJS)
+	$(CC) $(HOST_LDFLAGS) $(HOST_OBJS) -lX11 -o $@
+$(DEB): $(HOST_BIN) scripts/build-deb.sh tools/pam2png.py $(shell find cinnamon ports -type f) rootfs/usr/share/doc/slopscript.txt
+	scripts/build-deb.sh $(HOST_BIN) $(DEB_VERSION) $@
 
 # ---- upstream source, built here ----
 $(KERNEL): scripts/build-linux.sh scripts/linux.config-fragment
@@ -110,13 +130,17 @@ test: iso
 	python3 tests/run_tests.py $(ISO)
 	python3 tests/gui_test.py $(ISO)
 
+# the .deb on this machine's X server stand-in (Xvfb), with Cinnamon if it's installed
+test-host: deb
+	python3 tests/host_test.py $(DEB)
+
 clean:
-	rm -rf $(BUILD)/slop $(BUILD)/root $(BUILD)/classic $(BUILD)/isodir $(INITRAMFS) $(ISO) $(BUILD)/site
+	rm -rf $(BUILD)/slop $(BUILD)/host $(BUILD)/deb-root $(DEB) $(BUILD)/root $(BUILD)/classic $(BUILD)/isodir $(INITRAMFS) $(ISO) $(BUILD)/site
 
 # The website: index + ISO + in-browser demo (v86), into build/site
-site: iso
+site: iso deb
 	scripts/fetch-v86.sh $(BUILD)/v86
-	python3 site/build.py $(ISO) $(BUILD)/v86 $(BUILD)/site
+	python3 site/build.py $(ISO) $(BUILD)/v86 $(BUILD)/site $(DEB)
 
 serve: site
 	cd $(BUILD)/site && python3 -m http.server 8000

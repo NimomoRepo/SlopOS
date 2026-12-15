@@ -7,6 +7,7 @@
 #include "console.h"
 #include "fs.h"
 #include "timer.h"
+#include "paths.h"
 
 enum { T_EOF, T_NUM, T_STR, T_ID, T_SYM };
 typedef struct { int type, line; int32_t num; const char *s; int len; } tok;
@@ -785,7 +786,7 @@ char *slop_link(const char *src, char *err, size_t errlen) {
             if (!dup) {
                 if (nused == 16) { kstrlcpy(err, "too many libraries", errlen); kfree(out); return 0; }
                 char path[FS_PATH];
-                ksnprintf(path, sizeof path, "/lib/%s.slop", lname);
+                ksnprintf(path, sizeof path, "%s/%s.slop", p_lib, lname);
                 fs_node *f = fs_lookup(path);
                 if (!f || f->dir) {
                     ksnprintf(err, errlen, "library '%s' is not installed (try: spm install %s)", lname, lname);
