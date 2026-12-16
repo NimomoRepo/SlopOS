@@ -1,6 +1,7 @@
 name=guess
 version=1.0
 type=bin
+category=games
 description=guess the number (1-100) game
 depends=
 sources=main.slop

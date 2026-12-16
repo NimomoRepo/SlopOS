@@ -1,6 +1,7 @@
 name=slopwc
 version=1.0
 type=bin
+category=app-text
 description=count lines, words and characters, with commentary: slopwc <file>
 depends=
 sources=main.slop

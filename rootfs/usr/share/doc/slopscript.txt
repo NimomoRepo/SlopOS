@@ -30,7 +30,15 @@ Packages: a port is a directory with a SLOPBUILD file and sources:
   name=myapp
   version=0.1
   type=bin              (or lib)
+  category=local
   description=...
-  depends=libslop       (space-separated)
+  depends=libslop       (space-separated; versions too: libslop>=1.0)
   sources=main.slop     (space-separated, concatenated in order)
-"spm new myapp" makes one for you. "spm build <dir>" builds it.
+  use=+banner yell      (USE flags; + means on by default)
+  use.yell=SHOUT IT     (what a flag does, for "spm use")
+  message=...           (shown after it's installed)
+Flags can switch sources and dependencies: "sources=main.slop yell?( yell.slop )",
+"depends=libslop fancy?( libascii )", "!yell?( quiet.slop )". In the program
+every flag is a variable, 1 or 0: "if USE_yell then ... end" (a - in a flag's
+name becomes _). Set them with "spm use myapp +yell", then "spm update".
+"spm new myapp" makes a port for you. "spm build <dir>" builds it.

@@ -1,6 +1,7 @@
 name=libascii
 version=1.0
 type=lib
+category=dev-slop
 description=boxes, banners and other ASCII art primitives
 depends=libslop
 sources=ascii.slop

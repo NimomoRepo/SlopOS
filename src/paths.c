@@ -10,7 +10,7 @@ int slop_hosted = 1;
 int slop_hosted = 0;
 #endif
 int p_bin_on_path = 1;
-const char *p_ports = "/usr/ports", *p_bin = "/usr/local/bin", *p_lib = "/lib", *p_db = "/var/spm",
+const char *p_ports = "/usr/ports", *p_bin = "/usr/local/bin", *p_lib = "/lib", *p_db = "/var/spm", *p_spm = "/var/lib/spm", *p_conf = "/etc/spm",
            *p_myports = "/home/ports", *p_home = "/home", *p_doc = "/usr/share/doc/slopscript.txt",
            *p_self = "/usr/bin/slopsh", *p_slopscript = "/usr/bin/slopscript", *p_slopde = "/usr/bin/slopde", *p_data = "/usr/share/slopos";
 
@@ -46,6 +46,9 @@ void paths_init(void) {
     const char *state = join(xdg && *xdg == '/' ? xdg : join(p_home, ".local/share"), "slopos");
     p_lib = join(state, "lib");
     p_db = join(state, "installed");
+    p_spm = join(state, "spm");
+    const char *xc = getenv("XDG_CONFIG_HOME");
+    p_conf = join(xc && *xc == '/' ? xc : join(p_home, ".config"), "spm");
     p_myports = join(state, "ports");
     p_bin = join(p_home, ".local/bin");
 

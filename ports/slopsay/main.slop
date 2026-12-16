@@ -8,10 +8,14 @@ for i = 1 to argc() - 1 do
 end
 if text == "" then text = "Introducing: " + pick("AI-powered|artisanal|quantum|serverless") + " slop " + pick("at scale.|in production.|that nobody asked for.") end
 
+if USE_yell then text = upper(text) + "!!!" end
+
 print bubble(text)
+if USE_color then color(10) end
 print "    \\"
 print "     \\    .-\"\"\"-."
 print "         / .===. \\"
 print "         \\/ 6 6 \\/"
 print "         ( \\___/ )"
 print "     ___ooo___ooo___"
+if USE_color then color(7) end

@@ -1,0 +1,3 @@
+# /etc/spm/package.use: USE flags for one port at a time.
+#   fun/slopsay yell -color
+# "spm use slopsay +yell" edits this file for you.

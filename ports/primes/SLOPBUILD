@@ -1,6 +1,7 @@
 name=primes
 version=1.0
 type=bin
+category=sci
 description=print prime numbers: primes [limit]
 depends=
 sources=main.slop

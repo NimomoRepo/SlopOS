@@ -1,0 +1,10 @@
+# /etc/spm/make.slop: spm's global settings (like Portage's make.conf, but sloppier)
+#
+# USE flags for every port that has them. "spm use" lists them all;
+# "spm use --global +flag" edits this line for you.
+USE=""
+# extra spm features on top of the defaults (slopcache manifest relink news);
+# put a - in front to turn one off, e.g. FEATURES="-slopcache"
+FEATURES=""
+# shown while compiling. the slop does not actually go faster.
+#SLOPOPTS="-j4"

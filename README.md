@@ -29,21 +29,37 @@ desktop. See [the slopos package](#the-slopos-package-on-linux-mint--cinnamon).
 
 ```
 slop:/home> spm install slopsay
-==> Building libslop 1.0 (lib)
-  -> source: /usr/ports/libslop
-checking for a SlopScript compiler... slopc 0.4 (built in)
+Calculating dependencies... done!
+
+These are the packages that would be slopped, in order:
+
+[slop    N     ] dev-slop/libslop-1.0::slopports
+[slop    N     ] dev-slop/libascii-1.0::slopports
+[slop    N     ] fun/slopsay-2.2::slopports  USE="color -yell"
+
+Total: 3 packages (3 new), Size of downloads: 0 KiB (all slop is local slop)
+
+>>> Slopping (1 of 3) dev-slop/libslop-1.0::slopports
+ * lists.slop FNV64 size ;-) ...                              [ ok ]
+ * strings.slop FNV64 size ;-) ...                            [ ok ]
+>>> Unpacking source...
+>>> Configuring source in /var/tmp/spm/dev-slop/libslop-1.0/work ...
+checking for a SlopScript compiler... slopc 0.5 (built in)
 checking whether the slop is fresh... yes
-  [ 35%] SLOPC    strings.slop -> strings.slop.o        [####........]
-  [ 60%] SLOPC    lists.slop -> lists.slop.o            [#######.....]
-slopc: warning: function looks suspiciously like it works [-Wsuspicious-success]
-  [ 70%] LINK     libslop (+ no libraries)              [########....]
-  [ 85%] CHECK    106 lines, 16 functions, 0 oopsies    [##########..]
-  [ 95%] OPTIMIZE -O3 -fslop -funroll-vibes             [###########.]
-  [100%] STRIP    0 bytes removed: the slop is load-bea [############]
-  -> installed /lib/libslop.slop
-==> Building libascii 1.0 (lib)
-==> Building slopsay 2.1 (bin)
-spm: 3 package(s) built and installed. run it with: slopsay
+>>> Compiling source in /var/tmp/spm/dev-slop/libslop-1.0/work ... (SLOPOPTS="-j1")
+  [ 35%] SLOPC    strings.slop (51 lines, 8 funcs)          [####........]
+slopc: note: inlined 3 buzzwords for synergy
+  [ 60%] SLOPC    lists.slop (55 lines, 8 funcs)            [#######.....]
+  [ 70%] LINK     libslop (+ no libraries)                  [########....]
+  [ 85%] CHECK    106 lines, 16 functions, 0 oopsies        [##########..]
+  [100%] STRIP    0 bytes removed: the slop is load-bearin  [############]
+>>> Writing binary package /var/lib/spm/packages/libslop-1.0-4228e3af.slopkg
+>>> /lib/libslop.slop
+>>> Completed (1 of 3) dev-slop/libslop-1.0::slopports
+   ... libascii, then slopsay ...
+>>> Recording fun/slopsay in "world" favorites file...
+>>> Completed (3 of 3) fun/slopsay-2.2::slopports
+spm: 3 package(s) slopped in 1.0s. run it with: slopsay
 slop:/home> slopsay zero mistakes
  ________________
 < zero mistakes >
@@ -71,7 +87,7 @@ root@slopbox:/home# tar czf /tmp/ex.tgz examples && tar tzf /tmp/ex.tgz | wc -l
 | **SlopDE 2.0** | The desktop: window manager, start menu, taskbar, anti-aliased fonts, drawn on `/dev/fb0`, input via evdev. Apps: Terminal (a VT emulator on a pty, scrollback, alternate screen), Linux Shell, Task Manager, My Slop, Slop Store, SlopPad, SlopPaint, Slopsweeper | `src/de.c`, `src/term.c`, `src/tasks.c`, `src/apps.c`, `src/fb.c`, `src/fonts.c` |
 | **slopsh** | The login shell: `ls cd cat write append edit rm mkdir date startx`, tab completion, arrow-key history, job control, Ctrl-C, `slopfetch`. Anything else (pipes, redirects, `$(...)`, BusyBox commands) goes to `/bin/sh` | `src/shell.c`, `src/console.c` |
 | **SlopScript** | Our language: ints and strings, functions, recursion, loops, a library linker and a copying GC. Scripts start with `#!/usr/bin/slopscript`, so the kernel runs them directly | `src/slopscript.c`, [reference](rootfs/usr/share/doc/slopscript.txt) |
-| **spm** | Source-based package manager: dependency resolution, configure, compile, link, check, optimize, strip, install into `/usr/local/bin`, remove. Lots of build output. `spm -f` skips the dramatic pauses | `src/spm.c`, `ports/` |
+| **spm** | Source-based package manager, Portage-style: categories, versioned dependencies, USE flags, a merge list before every build (`-p`, `-a`), a world set, `spm update` and `spm depclean`, Manifest-verified ports, a binary-package cache, history with merge times. Lots of build output. `spm -f` skips the dramatic pauses | `src/spm.c`, `ports/` |
 | **SlopOS Classic** | The v0.4 from-scratch kernel, frozen: Multiboot, paging, ring 3, preemption and ~150 Linux syscalls of its own, with the desktop in the kernel | `classic/src/` |
 | **slopsite** | The website, built by CI from this repo, with the ISO booting in-browser via v86 | `site/`, `.github/workflows/` |
 
@@ -183,12 +199,40 @@ name=myapp
 version=0.1
 type=bin                  # or lib
 description=my very own slop
-depends=libslop           # space-separated
+category=local
+depends=libslop           # space-separated; libslop>=1.0 works too
 sources=main.slop         # space-separated, concatenated in order
+use=+banner               # USE flags (+ = on by default); in the code: if USE_banner then ... end
 ```
 
-Inside SlopOS: `spm list`, `spm info <pkg>`, `spm install <pkg>`, `spm remove <pkg>`, `spm new <name>`,
-`spm build <dir>`. To add a package to the official ports tree, open a pull request with `ports/<name>/`.
+To add a package to the official ports tree, open a pull request with `ports/<name>/` (and run
+`tools/manifest.py`, which writes its Manifest; CI checks they're up to date).
+
+### spm 2: Portage, but sloppier (and in places better)
+
+| | |
+|---|---|
+| `spm install <pkg>` | resolve dependencies, show the merge list, build everything from source. `-p` only shows the list, `-a` asks first, `-1` doesn't add it to your world set. Typo? it asks if you meant the right one |
+| `spm update` | bring `@world` up to date: new versions, changed USE flags, changed sources, and every program linked against a library that's being rebuilt (Portage needs `--newuse`, `--changed-deps` and `@preserved-rebuild` for that; spm just does it) |
+| `spm depclean` | remove everything nothing in `@world` needs |
+| `spm use slopsay +yell` | set a USE flag for one port (writes `package.use` for you); `spm use --global -color` for all; `spm use` lists every flag. `--use=` on the command line is remembered too |
+| `spm tree <pkg>` / `spm why <pkg>` | the dependency tree, and what's keeping an installed package around |
+| `spm verify` | have the installed files been changed since spm built them? |
+| `spm history` | every merge and unmerge with its merge time; the merge list estimates from it |
+| `spm sync` | verify every port's Manifest (sizes and FNV-64 checksums); spm also checks a port's Manifest before building it |
+| `spm news`, `spm info` | news items (Portage-style), and spm's own setup (`emerge --info`) |
+| `spm clean` | empty the slopcache |
+
+**USE flags in a port:** `use=+color yell` (`+` means on by default), `use.yell=description`, and then
+`depends=libslop ascii-art?( libascii )` and `sources=main.slop yell?( yell.slop )`. In the program, each flag is a
+variable: `if USE_yell then ... end`. Settings live in `/etc/spm/make.slop` and `/etc/spm/package.use`
+(`~/.config/spm/` on Mint/Cinnamon).
+
+**slopcache:** every build is kept as a binary package keyed by its exact sources, USE flags and linked libraries.
+Flip a flag back, remove and reinstall, or reinstall a library: spm reuses the binary instead of compiling again.
+
+The rest: `spm list`, `spm search <word>`, `spm info <pkg>`, `spm remove <pkg>`, `spm installed`, `spm world`,
+`spm new <name>`, `spm build <dir>`, `spm manifest <dir>`.
 
 ## Layout
 

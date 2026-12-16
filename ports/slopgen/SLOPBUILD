@@ -1,7 +1,10 @@
 name=slopgen
-version=3.0
+version=3.1
 type=bin
+category=fun
 description=generates corporate slop on demand
-depends=libslop
-sources=words.slop main.slop
+depends=libslop ascii-art?( libascii )
+sources=words.slop main.slop ascii-art?( art.slop )
 author=the SlopOS slop collective
+use=ascii-art
+use.ascii-art=frame the slop in a box (pulls in libascii)

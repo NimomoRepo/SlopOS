@@ -1,7 +1,9 @@
 name=snake
 version=1.0
 type=bin
+category=games
 description=the snake game. arrows or WASD to move, eat the slop
 depends=libslop
 sources=main.slop
 author=the SlopOS slop collective
+message=arrows or WASD to steer, Q to quit. the high score table is a lie.

@@ -76,7 +76,7 @@ $(BUSYBOX): scripts/build-busybox.sh scripts/busybox.config-fragment
 # ---- the root filesystem, as an initramfs ----
 $(INITRAMFS): $(SLOPSH) $(BUSYBOX) $(ROOTFS) Makefile
 	rm -rf $(BUILD)/root && mkdir -p $(BUILD)/root
-	cd $(BUILD)/root && mkdir -p bin sbin usr/bin usr/sbin usr/local/bin lib proc sys dev tmp run var/spm var/log root usr/ports
+	cd $(BUILD)/root && mkdir -p bin sbin usr/bin usr/sbin usr/local/bin lib proc sys dev tmp run var/spm var/lib/spm var/log root usr/ports
 	cp -r rootfs/. $(BUILD)/root/
 	cp -r ports/. $(BUILD)/root/usr/ports/
 	cp $(BUSYBOX) $(BUILD)/root/bin/busybox

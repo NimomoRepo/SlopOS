@@ -1,0 +1,3 @@
+# slopgen, USE=ascii-art: put a box around the deliverable
+use libascii
+print box(str(n) + " synergies delivered. please clap.")

@@ -50,6 +50,9 @@ jobs:
             build/kernel/linux.config
           key: linux-6.17-${{ hashFiles('scripts/build-linux.sh', 'scripts/linux.config-fragment') }}
 
+      - name: Ports' Manifests are up to date
+        run: python3 tools/manifest.py --check
+
       - name: Build the ISO (Linux 6.17 + BusyBox + SlopDE)
         env:
           LINUX_CLEAN: 1

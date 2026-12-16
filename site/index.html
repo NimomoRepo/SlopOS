@@ -151,38 +151,59 @@
 </section>
 
 <section class="panel">
-  <h2><span class="num">06</span> spm: compile your slop from source</h2>
+  <h2><span class="num">06</span> spm: Portage, but sloppier</h2>
+  <p>spm is a source-based package manager in the Gentoo tradition: categories, versioned dependencies, USE flags, a merge list
+     before anything gets built, a world set, Manifest-verified ports. Then it goes further: <code>spm update</code> rebuilds
+     whatever a changed USE flag, a changed source or a rebuilt library touched, without being asked for <code>--newuse</code> or
+     <code>@preserved-rebuild</code>, and every build lands in the slopcache, so flipping a flag back or reinstalling takes no compile at all.</p>
 <pre class="term"><span class="p">slop:/home&gt;</span> spm install slopsay
-<span class="y">==&gt;</span> <b>Building libslop 1.0 (lib)</b>
-<span class="c">  -&gt;</span> source: /usr/ports/libslop
-checking for a SlopScript compiler... slopc 0.4 (built in)
-checking build system type... i386-slop-slopos
-checking whether the slop is fresh... yes
-  [ 35%] <span class="c">SLOPC</span>    strings.slop -&gt; strings.slop.o        [####........]
-  [ 60%] <span class="c">SLOPC</span>    lists.slop -&gt; lists.slop.o            [#######.....]
+Calculating dependencies... <span class="g">done!</span>
+
+These are the packages that would be slopped, in order:
+
+[<span class="g">slop</span>    <span class="g">N</span>     ] <span class="g">dev-slop/libslop-1.0</span>::slopports
+[<span class="g">slop</span>    <span class="g">N</span>     ] <span class="g">dev-slop/libascii-1.0</span>::slopports
+[<span class="g">slop</span>    <span class="g">N</span>     ] <span class="g">fun/slopsay-2.2</span>::slopports  USE="<span class="r">color</span> <span class="bl">-yell</span>"
+
+Total: 3 packages (3 new), Size of downloads: 0 KiB (all slop is local slop)
+
+<span class="g">&gt;&gt;&gt;</span> Slopping (<span class="y">1</span> of <span class="y">3</span>) <span class="g">dev-slop/libslop-1.0</span>::slopports
+<span class="g"> *</span> strings.slop FNV64 size ;-) ...                            <span class="bl">[</span> <span class="g">ok</span> <span class="bl">]</span>
+<span class="g">&gt;&gt;&gt;</span> Configuring source in /var/tmp/spm/dev-slop/libslop-1.0/work ...
+checking for a SlopScript compiler... <span class="g">slopc 0.5 (built in)</span>
+  [ 35%] <span class="c">SLOPC</span>    strings.slop (51 lines, 8 funcs)          [####........]
 <span class="y">slopc: warning: function looks suspiciously like it works [-Wsuspicious-success]</span>
-  [ 70%] <span class="c">LINK</span>     libslop (+ no libraries)              [########....]
-  [ 85%] <span class="c">CHECK</span>    106 lines, 16 functions, 0 oopsies    [##########..]
-  [ 95%] <span class="c">OPTIMIZE</span> -O3 -fslop -funroll-vibes             [###########.]
-  [100%] <span class="c">STRIP</span>    0 bytes removed: the slop is load-bea [############]
-<span class="c">  -&gt;</span> installed /lib/libslop.slop
-<span class="y">==&gt;</span> <b>Building libascii 1.0 (lib)</b>  <span class="cm">… and so on …</span>
-<span class="y">==&gt;</span> <b>Building slopsay 2.1 (bin)</b>
-<span class="c">  -&gt;</span> installed /usr/local/bin/slopsay
-<span class="g">spm: 3 package(s) built and installed.</span> run it with: slopsay
+  [ 70%] <span class="c">LINK</span>     libslop (+ no libraries)                  [########....]
+  [100%] <span class="c">STRIP</span>    0 bytes removed: the slop is load-bearin  [############]
+<span class="g">&gt;&gt;&gt;</span> Completed (1 of 3) <span class="g">dev-slop/libslop-1.0</span>::slopports  <span class="cm">… libascii, slopsay …</span>
+<span class="g">&gt;&gt;&gt;</span> Recording fun/slopsay in "world" favorites file...
+<span class="g">spm: 3 package(s) slopped in 1.0s.</span> run it with: slopsay
+<span class="p">slop:/home&gt;</span> spm use slopsay +yell
+<span class="g"> *</span> fun/slopsay: USE="color yell"
+<span class="p">slop:/home&gt;</span> spm update
+[<span class="g">slop</span>      <span class="y">R</span>   ] <span class="g">fun/slopsay-2.2</span>::slopports  USE="<span class="r">color</span> <span class="g">yell*</span>"  <span class="cm">(USE changed)</span>
+<span class="cm">…</span>
 <span class="p">slop:/home&gt;</span> slopsay zero mistakes
- ________________
-&lt; zero mistakes &gt;
- ----------------
+ __________________
+&lt; ZERO MISTAKES!!! &gt;
+ ------------------
     \
      \    .-"""-.
          / .===. \
          \/ 6 6 \/
          ( \___/ )
      ___ooo___ooo___</pre>
+  <div class="grid">
+    <article class="card"><h3>USE flags</h3><p><code>spm use slopsay +yell</code>, <code>spm use --global -color</code>, or <code>--use=</code> on the command line (spm remembers it). Flags switch sources and dependencies on and off, and reach the program as <code>USE_yell</code>.</p></article>
+    <article class="card"><h3>@world, update, depclean</h3><p>What you install goes into your world set. <code>spm update</code> keeps it fresh, relinking anything built against a library that changed. <code>spm depclean</code> sweeps up the orphans.</p></article>
+    <article class="card"><h3>slopcache</h3><p>Every build is kept as a binary package, keyed by its exact sources, flags and libraries. Same inputs again? No compile: <code>[binary]</code> in the merge list.</p></article>
+    <article class="card"><h3>Manifests</h3><p>Every port carries sizes and checksums of its files. spm checks them before it builds, <code>spm sync</code> checks the whole tree, <code>spm verify</code> checks what's installed.</p></article>
+    <article class="card"><h3>-p, -a, tree, why</h3><p>Pretend, ask, see the dependency tree, find out what keeps a package installed. <code>spm history</code> knows every merge time, and the merge list estimates from it.</p></article>
+    <article class="card"><h3>Friendly</h3><p><code>spm install slopsy</code>: "did you mean 'slopsay'?". <code>spm news</code> for the news. <code>spm info</code> for the whole setup.</p></article>
+  </div>
   <h3>The ports tree ({{NPORTS}} ports, all on the ISO)</h3>
   <div class="table-wrap"><table class="ports">
-    <thead><tr><th>port</th><th>version</th><th>type</th><th>depends</th><th>description</th></tr></thead>
+    <thead><tr><th>port</th><th>version</th><th>type</th><th>depends</th><th>USE flags</th><th>description</th></tr></thead>
     <tbody>
 {{PORTS}}
     </tbody>

@@ -1,6 +1,7 @@
 name=rot13
 version=1.0
 type=bin
+category=app-text
 description=military-grade encryption: rot13 <text>
 depends=
 sources=main.slop

@@ -28,9 +28,10 @@ for name in sorted(os.listdir(pdir)):
         ports.append(port_info(os.path.join(pdir, name)))
 
 rows = "\n".join(
-    f'<tr><td><code>{html.escape(p["name"])}</code></td><td>{html.escape(p.get("version", ""))}</td>'
+    f'<tr><td><code>{html.escape(p.get("category", "misc"))}/{html.escape(p["name"])}</code></td><td>{html.escape(p.get("version", ""))}</td>'
     f'<td><span class="tag tag-{html.escape(p.get("type", "bin"))}">{html.escape(p.get("type", "bin"))}</span></td>'
-    f'<td>{html.escape(p.get("depends", "") or "-")}</td><td>{html.escape(p.get("description", ""))}</td></tr>'
+    f'<td>{html.escape(p.get("depends", "") or "-")}</td><td>{html.escape(p.get("use", "") or "-")}</td>'
+    f'<td>{html.escape(p.get("description", ""))}</td></tr>'
     for p in ports)
 
 with open(iso, "rb") as f:

@@ -1,6 +1,7 @@
 name=hello
 version=1.0
 type=bin
+category=app-misc
 description=the classic. now with slop.
 depends=
 sources=main.slop

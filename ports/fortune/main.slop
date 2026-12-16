@@ -10,4 +10,3 @@ f = f + "There is no cloud. It's just someone else's slop.|"
 f = f + "Rewrite it in SlopScript.|"
 f = f + "You will soon receive a pull request of unusual size.|"
 f = f + "Zero mistakes were made. Some slop was."
-print pick(f)

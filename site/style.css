@@ -59,6 +59,7 @@ main { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
 pre.term, pre.code { font: 14px/1.45 var(--mono); background: #000; color: #c7f9cf; border: 1px solid var(--line); border-radius: 10px;
   padding: 16px 18px; overflow-x: auto; margin: 14px 0; }
 .term .p { color: var(--yellow); } .term .y { color: var(--yellow); } .term .c { color: var(--cyan); } .term .g { color: var(--slop); }
+.term .r { color: #ff5c5c; } .term .bl { color: #6b9bff; }
 .term .cm { color: #5f7a66; }
 .code .k { color: var(--pink); font-weight: 700; } .code .s { color: var(--yellow); } .code .cm { color: #5f7a66; }
 

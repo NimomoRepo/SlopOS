@@ -90,6 +90,19 @@ rc, out = sh(["spm", "installed"])
 check("spm installed lists them", "slopsay" in out and "hello" in out, out)
 rc, out = sh(["spm", "remove", "hello"])
 check("spm remove", not os.path.exists(os.path.join(home, ".local/bin/hello")), out)
+rc, out = sh(["spm", "use", "slopsay", "+yell"])
+check("spm use writes ~/.config/spm/package.use",
+      "fun/slopsay yell" in open(os.path.join(home, ".config/spm/package.use")).read(), out)
+rc, out = sh(["spm", "-f", "update"], timeout=120)
+check("spm update rebuilds what the USE change touched", rc == 0 and "(USE changed)" in out, out[-800:])
+check("... and the new flag is in the program", "HI!!!" in sh([target, "hi"])[1])
+rc, out = sh(["spm", "sync"])
+check("spm sync verifies every port's Manifest", rc == 0 and ", 0 failed, 0 missing" in out, out[-600:])
+rc, out = sh(["spm", "verify"])
+check("spm verify", rc == 0 and "intact" in out, out)
+check("spm keeps its state in ~/.local/share/slopos/spm",
+      os.path.exists(os.path.join(home, ".local/share/slopos/spm/world")) and
+      os.listdir(os.path.join(home, ".local/share/slopos/spm/packages")))
 with open(os.path.join(home, "t.slop"), "w") as f:
     f.write("func f(n)\n    if n < 2 then return n end\n    return f(n - 1) + f(n - 2)\nend\nprint \"fib\", f(15)\n")
 rc, out = sh(["slopscript", "t.slop"])

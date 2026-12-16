@@ -1,7 +1,11 @@
 name=slopsay
-version=2.1
+version=2.2
 type=bin
+category=fun
 description=a slop mascot says things (cowsay, but sloppier)
-depends=libascii
+depends=libascii>=1.0
 sources=main.slop
 author=the SlopOS slop collective
+use=+color yell
+use.color=a green mascot (on terminals with colour)
+use.yell=SAY IT LOUDER

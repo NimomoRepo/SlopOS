@@ -1,6 +1,7 @@
 name=fizzbuzz
 version=1.0
 type=bin
+category=games
 description=fizzbuzz, enterprise edition
 depends=
 sources=main.slop
