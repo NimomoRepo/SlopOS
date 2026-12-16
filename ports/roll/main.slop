@@ -1,0 +1,52 @@
+# roll: dice notation. roll 2d6, roll d20, roll 4d8-1, roll 3d6 2d4
+use libslop
+
+func rollone(spec)
+    let s = lower(spec)
+    let dp = find(s, "d")
+    if dp < 0 then
+        print spec + ": that's not dice (try 2d6)"
+        return 0
+    end
+    let n = 1
+    if dp > 0 then n = num(sub(s, 0, dp)) end
+    let rest = sub(s, dp + 1, len(s))
+    let mod = 0
+    let pp = find(rest, "+")
+    let mp = find(rest, "-")
+    if pp >= 0 then
+        mod = num(sub(rest, pp + 1, len(rest)))
+        rest = sub(rest, 0, pp)
+    elif mp >= 0 then
+        mod = -num(sub(rest, mp + 1, len(rest)))
+        rest = sub(rest, 0, mp)
+    end
+    let sides = num(rest)
+    if n < 1 or n > 100 or sides < 2 then
+        print spec + ": between 1 and 100 dice with at least 2 sides"
+        return 0
+    end
+    let total = mod
+    let shown = ""
+    for i = 1 to n do
+        let r = 1 + rand(sides)
+        total = total + r
+        if i > 1 then shown = shown + " " end
+        shown = shown + str(r)
+    end
+    write padright(spec, 8) + "[" + shown + "]"
+    if mod != 0 then write " " + str(mod) end
+    write " = " + str(total)
+    if sides == 20 and n == 1 and total - mod == 20 then write "  CRITICAL SLOP!" end
+    if sides == 20 and n == 1 and total - mod == 1 then write "  critical fail. the slop laughs." end
+    print ""
+    return total
+end
+
+if argc() < 2 then
+    rollone("d20")
+    return
+end
+let grand = 0
+for i = 1 to argc() - 1 do grand = grand + rollone(arg(i)) end
+if argc() > 2 then print "total: " + str(grand) end

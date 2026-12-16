@@ -1,0 +1,14 @@
+# excuse: why it doesn't work, explained.
+use libslop
+
+let who = "the intern|the CI runner|a cosmic ray|the cache|DNS|the previous sprint|a dependency of a dependency|the slop"
+let did = "corrupted|refactored|deprecated|garbage-collected|containerized|force-pushed|rate-limited|vibe-checked"
+let what = "the build|the config|my local branch|the staging database|the feature flag|the lockfile|production|the README"
+let tail = "but it works on my machine.|so it's technically a feature.|we'll fix it next quarter.|nobody could have predicted it."
+tail = tail + "|I've opened a ticket.|it's in the backlog now.|the logs say it's fine.|have you tried turning it off and on again?"
+let n = 1
+if argc() > 1 and isnum(arg(1)) then n = num(arg(1)) end
+for i = 1 to n do
+    let w = pick(who)
+    print upper(sub(w, 0, 1)) + sub(w, 1, len(w)) + " " + pick(did) + " " + pick(what) + ", " + pick(tail)
+end

@@ -1,0 +1,8 @@
+name=pomodoro
+version=1.0
+type=bin
+category=app-misc
+description=a focus timer with a progress bar: pomodoro [minutes] (or -s <seconds>)
+depends=libcolor libslop
+sources=main.slop
+author=the SlopOS slop collective

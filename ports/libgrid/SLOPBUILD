@@ -1,0 +1,8 @@
+name=libgrid
+version=1.0
+type=lib
+category=dev-slop
+description=2D grids for games, stored in one string (it's fine)
+depends=
+sources=grid.slop
+author=the SlopOS slop collective

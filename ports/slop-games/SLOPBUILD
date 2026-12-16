@@ -1,0 +1,8 @@
+name=slop-games
+version=1.0
+type=meta
+category=virtual
+description=every game in the ports tree, in one go
+depends=tictactoe hangman rps slopjack slordle life codebreak snake guess fizzbuzz
+sources=
+author=the SlopOS slop collective

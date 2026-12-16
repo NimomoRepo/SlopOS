@@ -633,7 +633,7 @@ static int complete(const char *line, int ws, char cand[][64], int max) {
     int first = 1;
     for (int i = 0; i < ws; i++) if (line[i] != ' ') first = 0;
     static const char *spm_cmds[] = { "list", "search", "info", "install", "reinstall", "remove", "installed", "update", "depclean",
-                                      "use", "tree", "why", "world", "verify", "history", "sync", "news", "clean", "new", "build", "manifest", 0 };
+                                      "use", "tree", "why", "world", "verify", "history", "sync", "news", "clean", "new", "build", "manifest", "categories", 0 };
     if (first) {
         for (int i = 0; builtins_list[i]; i++) if (!strncmp(builtins_list[i], word, wl)) n = add_cand(cand, n, max, builtins_list[i]);
         static fs_node *items[FS_MAX];
@@ -661,8 +661,8 @@ static int complete(const char *line, int ws, char cand[][64], int max) {
         for (int i = 0; takes_port[i]; i++) if (!strncmp(line + 4, takes_port[i], strlen(takes_port[i]))) tp = 1;
         for (int i = 0; takes_inst[i]; i++) if (!strncmp(line + 4, takes_inst[i], strlen(takes_inst[i]))) ti = 1;
         if (tp || ti) {
-            static fs_node *items[64];
-            int k = fs_list(ti ? p_db : p_ports, items, 64);
+            static fs_node *items[128];
+            int k = fs_list(ti ? p_db : p_ports, items, 128);
             for (int i = 0; i < k; i++) { const char *b = fs_basename(items[i]->path); if (!strncmp(b, word, wl)) n = add_cand(cand, n, max, b); }
             return n;
         }

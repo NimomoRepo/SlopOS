@@ -1,0 +1,10 @@
+name=life
+version=1.0
+type=bin
+category=games
+description=Conway's Game of Life, on a slop-shaped torus: life [generations] [glider|random]
+depends=libgrid libslop
+sources=main.slop
+use=+color
+use.color=the living cells glow green
+author=the SlopOS slop collective

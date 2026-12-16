@@ -1,0 +1,30 @@
+# caesar: shift every letter. caesar 3 hello -> khoor. caesar -d 3 khoor -> hello.
+let a = 1
+let dir = 1
+if argc() > 1 and arg(1) == "-d" then
+    dir = -1
+    a = 2
+end
+if argc() <= a + 1 or not isnum(arg(a)) then
+    print "usage: caesar [-d] <shift> <text>"
+    return
+end
+let k = num(arg(a)) * dir
+k = ((k % 26) + 26) % 26
+let text = ""
+for i = a + 1 to argc() - 1 do
+    if i > a + 1 then text = text + " " end
+    text = text + arg(i)
+end
+let lowers = "abcdefghijklmnopqrstuvwxyz"
+let uppers = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+let out = ""
+for i = 0 to len(text) - 1 do
+    let c = sub(text, i, 1)
+    let p = find(lowers, c)
+    let q = find(uppers, c)
+    if p >= 0 then out = out + sub(lowers, (p + k) % 26, 1)
+    elif q >= 0 then out = out + sub(uppers, (q + k) % 26, 1)
+    else out = out + c end
+end
+print out

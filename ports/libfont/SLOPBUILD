@@ -1,0 +1,8 @@
+name=libfont
+version=1.0
+type=lib
+category=dev-slop
+description=a 5x5 block font for big letters (A-Z, 0-9, a few symbols)
+depends=
+sources=font.slop
+author=the SlopOS slop collective

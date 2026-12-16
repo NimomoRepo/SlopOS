@@ -1,0 +1,8 @@
+name=piglatin
+version=1.0
+type=bin
+category=app-text
+description=ixnay on the opsay: piglatin <text>
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

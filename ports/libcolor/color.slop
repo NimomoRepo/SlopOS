@@ -1,0 +1,48 @@
+# libcolor - colours for the console.
+# colour numbers: 0 black 1 blue 2 green 3 cyan 4 red 5 magenta 6 brown 7 grey,
+# add 8 for the bright version (10 = bright green, 14 = yellow, 15 = white).
+use libslop
+
+func cwrite(c, s)
+    color(c)
+    write s
+    color(7)
+end
+
+func cprint(c, s)
+    color(c)
+    print s
+    color(7)
+end
+
+# every character a different colour, then a newline
+func rainbow(s)
+    let cols = "12|14|10|11|9|13"
+    for i = 0 to len(s) - 1 do
+        color(num(item(cols, i % 6)))
+        write sub(s, i, 1)
+    end
+    color(7)
+    print ""
+end
+
+# "[#######.....]" for v out of maxv, w characters wide
+func bar(v, maxv, w)
+    if maxv <= 0 then maxv = 1 end
+    let f = v * w / maxv
+    if f < 0 then f = 0 end
+    if f > w then f = w end
+    return "[" + "#" * f + "." * (w - f) + "]"
+end
+
+# a labelled bar: green, then yellow over 60%, red over 85%
+func meter(label, v, maxv, w)
+    let pct = 0
+    if maxv > 0 then pct = v * 100 / maxv end
+    let c = 10
+    if pct > 60 then c = 14 end
+    if pct > 85 then c = 12 end
+    write padright(label, 10)
+    cwrite(c, bar(v, maxv, w))
+    print " " + padleft(str(pct), 3) + "%"
+end

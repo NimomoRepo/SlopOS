@@ -1,0 +1,10 @@
+name=slopsum
+version=1.0
+type=bin
+category=app-text
+description=placeholder text, but slop: slopsum [paragraphs]
+depends=libslop
+sources=main.slop
+use=corporate
+use.corporate=mix in words from the quarterly all-hands
+author=the SlopOS slop collective

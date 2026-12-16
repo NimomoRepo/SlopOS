@@ -1,0 +1,63 @@
+# life: Conway's Game of Life on a 40x16 grid that wraps around the edges.
+use libgrid
+use libslop
+
+let W = 40
+let H = 16
+let gens = 60
+if argc() > 1 and isnum(arg(1)) then gens = num(arg(1)) end
+let mode = "random"
+if argc() > 2 then mode = arg(2) end
+
+let g = grid(W, H, ".")
+if mode == "glider" then
+    g = gset(g, W, 1, 0, "#")
+    g = gset(g, W, 2, 1, "#")
+    g = gset(g, W, 0, 2, "#")
+    g = gset(g, W, 1, 2, "#")
+    g = gset(g, W, 2, 2, "#")
+else
+    for i = 0 to W * H / 4 do g = gset(g, W, rand(W), rand(H), "#") end
+end
+
+func alive(x, y)
+    return sub(g, ((y + H) % H) * W + (x + W) % W, 1) == "#"
+end
+func next()
+    let out = ""
+    for y = 0 to H - 1 do
+        for x = 0 to W - 1 do
+            let n = 0
+            if alive(x - 1, y - 1) then n = n + 1 end
+            if alive(x, y - 1) then n = n + 1 end
+            if alive(x + 1, y - 1) then n = n + 1 end
+            if alive(x - 1, y) then n = n + 1 end
+            if alive(x + 1, y) then n = n + 1 end
+            if alive(x - 1, y + 1) then n = n + 1 end
+            if alive(x, y + 1) then n = n + 1 end
+            if alive(x + 1, y + 1) then n = n + 1 end
+            if n == 3 or (n == 2 and alive(x, y)) then out = out + "#" else out = out + "." end
+        end
+    end
+    return out
+end
+func draw(gen)
+    gotoxy(0, 0)
+    if USE_color then color(10) end
+    for y = 0 to H - 1 do print replace(grow(g, W, y), ".", " ") + "|" end
+    color(7)
+    print "-" * W + "+  generation " + str(gen) + ", population " + str(gcount(g, "#")) + "   "
+end
+
+clear()
+for gen = 1 to gens do
+    draw(gen)
+    if getkey() != "" then
+        print "stopped by a keypress."
+        return
+    end
+    g = next()
+    sleep(60)
+end
+draw(gens)
+print "life goes on. (life <generations> glider for the classic)"

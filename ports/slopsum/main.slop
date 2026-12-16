@@ -1,0 +1,28 @@
+# slopsum: lorem ipsum dolor sit slop.
+use libslop
+
+let w = "slop|lorem|ipsum|dolor|sit|amet|sloppus|vibes|maximus|compilat|nulla|kernelis|artisanum|ergo|bufferum"
+w = w + "|segfaultus|pixelis|deployum|pipelinus|quantum|bloatus|maximalis|tokenum|cachus|sudo|merge|rebase"
+if USE_corporate then w = w + "|synergy|leverage|stakeholder|alignment|roadmap|bandwidth|deliverable|paradigm" end
+let paras = 2
+if argc() > 1 and isnum(arg(1)) then paras = num(arg(1)) end
+for p = 1 to paras do
+    let text = "Slopsum dolor sit amet"
+    if p > 1 then text = "" end
+    let sentences = 3 + rand(3)
+    for s = 1 to sentences do
+        let n = 6 + rand(8)
+        let sent = ""
+        for i = 1 to n do
+            let word = pick(w)
+            if i == 1 then word = upper(sub(word, 0, 1)) + sub(word, 1, len(word)) end
+            if i > 1 then sent = sent + " " end
+            sent = sent + word
+            if i < n and rand(9) == 0 then sent = sent + "," end
+        end
+        if text != "" then text = text + ". " end
+        text = text + sent
+    end
+    print text + "."
+    if p < paras then print "" end
+end

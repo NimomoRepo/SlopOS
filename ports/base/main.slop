@@ -1,0 +1,32 @@
+# base: show a number in binary, octal, decimal and hex.
+use libmath
+use libslop
+
+if argc() < 2 then
+    print "usage: base <number> [its base, default 10]"
+    return
+end
+let b = 10
+if argc() > 2 and isnum(arg(2)) then b = num(arg(2)) end
+let s = lower(arg(1))
+if startswith(s, "0x") then
+    s = sub(s, 2, len(s))
+    b = 16
+elif startswith(s, "0b") then
+    s = sub(s, 2, len(s))
+    b = 2
+end
+if b < 2 or b > 36 then
+    print "bases go from 2 to 36"
+    return
+end
+let n = frombase(s, b)
+if n < 0 then
+    print "'" + arg(1) + "' isn't a number in base " + str(b)
+    return
+end
+print "bin  " + tobase(n, 2)
+print "oct  " + tobase(n, 8)
+print "dec  " + str(n)
+print "hex  " + tobase(n, 16)
+print "b36  " + tobase(n, 36) + "   (slop units: " + str(n / 7) + " and change)"

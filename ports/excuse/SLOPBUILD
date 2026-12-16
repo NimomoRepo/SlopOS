@@ -1,0 +1,8 @@
+name=excuse
+version=1.0
+type=bin
+category=fun
+description=a fresh developer excuse for every occasion: excuse [n]
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

@@ -22,6 +22,12 @@ Built-in functions:
   upper(s)  lower(s)  chr(n)  ord(s)  isnum(s)  rand(n)  arg(i)  argc()
   readfile(path)  writefile(path, s)  exists(path)
   clear()  color(n)  gotoxy(x, y)  getkey()  sleep(ms)  time()
+  date()  now()  env(name)
+
+  time() is milliseconds since slopsh started (for timing things); now() is
+  the Unix time in seconds; date() is the local date and time as
+  "YYYY-MM-DD HH:MM:SS W" (W: day of the week, 0 = Sunday); env("HOME") reads
+  an environment variable.
 
 Libraries: put "use libslop" on its own line. spm links the library in at
 build time ("run" does too). Libraries live in /lib and come from spm.

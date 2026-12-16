@@ -1,0 +1,27 @@
+# passgen: random passwords. not cryptographically serious, but very sloppy.
+use libslop
+
+if argc() > 1 and arg(1) == "-w" then
+    let words = "slop|vibes|kernel|pixel|tofu|cactus|bucket|socket|turbo|noodle|biscuit|rocket|gravy|monkey|wombat|walrus"
+    words = words + "|teapot|lizard|potato|banjo|comet|pickle|quokka|marble|ninja|waffle|panda|fjord|yodel|zebra"
+    let n = 4
+    if argc() > 2 and isnum(arg(2)) then n = num(arg(2)) end
+    let out = ""
+    for i = 1 to n do
+        if i > 1 then out = out + "-" end
+        out = out + pick(words)
+    end
+    print out + "-" + str(rand(100))
+    return
+end
+let length = 16
+let howmany = 1
+if argc() > 1 and isnum(arg(1)) then length = num(arg(1)) end
+if argc() > 2 and isnum(arg(2)) then howmany = num(arg(2)) end
+let chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+if USE_symbols then chars = chars + "!@#$%&*?-" end
+for k = 1 to howmany do
+    let p = ""
+    for i = 1 to length do p = p + sub(chars, rand(len(chars)), 1) end
+    print p
+end

@@ -1,0 +1,76 @@
+# slopjack: blackjack. you start with 100 slopcoins and bet 10 a hand.
+use libslop
+
+let RANKS = "A|2|3|4|5|6|7|8|9|10|J|Q|K"
+let SUITS = "s|h|d|c"
+func draw()
+    return item(RANKS, rand(13)) + item(SUITS, rand(4))
+end
+func value(hand)
+    let total = 0
+    let aces = 0
+    for i = 0 to count(hand) - 1 do
+        let c = item(hand, i)
+        let r = sub(c, 0, len(c) - 1)
+        if r == "A" then
+            total = total + 11
+            aces = aces + 1
+        elif r == "J" or r == "Q" or r == "K" then total = total + 10
+        else total = total + num(r) end
+    end
+    while total > 21 and aces > 0 do
+        total = total - 10
+        aces = aces - 1
+    end
+    return total
+end
+func showhand(who, hand)
+    print padright(who, 8) + replace(hand, "|", " ") + "  (" + str(value(hand)) + ")"
+end
+
+let coins = 100
+let playing = true
+print "SLOPJACK. you have " + str(coins) + " slopcoins. each hand costs 10."
+while playing and coins >= 10 do
+    let you = draw() + "|" + draw()
+    let dealer = draw() + "|" + draw()
+    print ""
+    print "dealer: " + item(dealer, 0) + " ??"
+    showhand("you:", you)
+    let going = value(you) < 21
+    while going do
+        let a = lower(input("(h)it or (s)tand? "))
+        if a == "h" then
+            you = you + "|" + draw()
+            showhand("you:", you)
+            if value(you) >= 21 then going = false end
+        elif a == "s" then going = false
+        else print "h or s." end
+    end
+    let v = value(you)
+    if v > 21 then
+        print "bust! the slop takes your 10."
+        coins = coins - 10
+    else
+        while value(dealer) < 17 do dealer = dealer + "|" + draw() end
+        showhand("dealer:", dealer)
+        let d = value(dealer)
+        if v == 21 and count(you) == 2 then
+            print "SLOPJACK! you win 15."
+            coins = coins + 15
+        elif d > 21 or v > d then
+            print "you win 10!"
+            coins = coins + 10
+        elif v == d then print "push. nobody wins, like most meetings."
+        else
+            print "the dealer wins."
+            coins = coins - 10
+        end
+    end
+    print "slopcoins: " + str(coins)
+    if coins >= 10 then
+        if lower(input("another hand? (y/n) ")) != "y" then playing = false end
+    end
+end
+if coins < 10 then print "you're out of slopcoins. the house always slops." end
+print "you leave with " + str(coins) + " slopcoins."

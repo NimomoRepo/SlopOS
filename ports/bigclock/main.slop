@@ -1,0 +1,22 @@
+# bigclock: what time is it? big time.
+use libfont
+
+let watch = argc() > 1 and arg(1) == "-w"
+if watch then clear() end
+let going = true
+while going do
+    let d = date()
+    let t = sub(d, 11, 8)
+    if watch then gotoxy(0, 1) end
+    print bigtext(t, "#")
+    print "  " + sub(d, 0, 10)
+    if watch then
+        print "  (any key to stop)"
+        let k = 0
+        while k < 10 and going do
+            if getkey() != "" then going = false end
+            sleep(100)
+            k = k + 1
+        end
+    else going = false end
+end

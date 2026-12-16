@@ -1,0 +1,45 @@
+# slopstat: reads /proc and draws it nicely.
+use libcolor
+use libslop
+
+# the number after "key:" in a /proc file
+func procnum(text, key)
+    let p = find(text, key)
+    if p < 0 then return -1 end
+    let s = sub(text, p + len(key), 40)
+    let i = 0
+    while i < len(s) and find("0123456789", sub(s, i, 1)) < 0 do i = i + 1 end
+    let n = ""
+    while i < len(s) and find("0123456789", sub(s, i, 1)) >= 0 do
+        n = n + sub(s, i, 1)
+        i = i + 1
+    end
+    return num(n)
+end
+
+let mem = readfile("/proc/meminfo")
+let total = procnum(mem, "MemTotal:") / 1024
+let avail = procnum(mem, "MemAvailable:") / 1024
+if avail < 0 then avail = procnum(mem, "MemFree:") / 1024 end
+let swap = procnum(mem, "SwapTotal:") / 1024
+let swapfree = procnum(mem, "SwapFree:") / 1024
+let up = num(field(readfile("/proc/uptime"), ".", 0))
+let load = field(readfile("/proc/loadavg"), " ", 0)
+let cpus = fields(readfile("/proc/cpuinfo"), "processor") - 1
+if cpus < 1 then cpus = 1 end
+let host = replace(readfile("/proc/sys/kernel/hostname"), "\n", "")
+let kernel = replace(readfile("/proc/sys/kernel/osrelease"), "\n", "")
+
+cprint(15, "slopstat: " + host + ", Linux " + kernel + ", " + str(cpus) + " cpu(s)")
+print ""
+let l100 = num(field(load, ".", 0)) * 100 + num(sub(field(load, ".", 1) + "00", 0, 2))
+meter("load", l100, cpus * 100, 30)
+meter("memory", total - avail, total, 30)
+if swap > 0 then meter("swap", swap - swapfree, swap, 30) end
+print ""
+print "memory   " + str(total - avail) + " MiB used of " + str(total) + " MiB"
+print "load     " + load + " (1 min)"
+print "uptime   " + str(up / 86400) + "d " + str(up / 3600 % 24) + "h " + str(up / 60 % 60) + "m"
+let mood = "chill"
+if l100 > cpus * 100 then mood = "sweating slop" elif l100 > cpus * 50 then mood = "busy" end
+print "mood     " + mood

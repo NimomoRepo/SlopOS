@@ -1,0 +1,15 @@
+# bigtext: big block letters
+use libfont
+
+let text = ""
+for i = 1 to argc() - 1 do
+    if i > 1 then text = text + " " end
+    text = text + arg(i)
+end
+if text == "" then text = "slop" end
+let fill = "#"
+if USE_fill_slop then fill = "$" end
+for row = 0 to 4 do
+    let line = bigline(text, row, fill)
+    if USE_color then rainbow(line) else print line end
+end

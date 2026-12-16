@@ -1,0 +1,106 @@
+# tictactoe: you are X, the slop is O. squares are numbered like this:
+#   1 | 2 | 3
+#   4 | 5 | 6
+#   7 | 8 | 9
+let b = "         "
+let LINES = "012345678036147258048246"
+
+func at(i)
+    return sub(b, i, 1)
+end
+func put(i, c)
+    b = sub(b, 0, i) + c + sub(b, i + 1, 9)
+end
+func cell(i)
+    let c = at(i)
+    if c == " " then
+        color(8)
+        write str(i + 1)
+    else
+        if USE_color then
+            if c == "X" then color(10) else color(12) end
+        end
+        write c
+    end
+    color(7)
+end
+func show()
+    print ""
+    for r = 0 to 2 do
+        write " "
+        cell(r * 3)
+        write " | "
+        cell(r * 3 + 1)
+        write " | "
+        cell(r * 3 + 2)
+        print ""
+        if r < 2 then print "---+---+---" end
+    end
+    print ""
+end
+func line(k, j)
+    return num(sub(LINES, k * 3 + j, 1))
+end
+func winner()
+    for k = 0 to 7 do
+        let a = at(line(k, 0))
+        if a != " " and a == at(line(k, 1)) and a == at(line(k, 2)) then return a end
+    end
+    if find(b, " ") < 0 then return "draw" end
+    return ""
+end
+# a square that completes a line for c, or -1
+func finish(c)
+    for k = 0 to 7 do
+        let mine = 0
+        let empty = -1
+        for j = 0 to 2 do
+            let s = at(line(k, j))
+            if s == c then mine = mine + 1 end
+            if s == " " then empty = line(k, j) end
+        end
+        if mine == 2 and empty >= 0 then return empty end
+    end
+    return -1
+end
+func cpu()
+    let m = finish("O")
+    if m < 0 then m = finish("X") end
+    if m < 0 and at(4) == " " then m = 4 end
+    if m < 0 then
+        let corners = "0268"
+        let start = rand(4)
+        for k = 0 to 3 do
+            let c = num(sub(corners, (start + k) % 4, 1))
+            if m < 0 and at(c) == " " then m = c end
+        end
+    end
+    if m < 0 then m = find(b, " ") end
+    put(m, "O")
+    print "the slop takes square " + str(m + 1) + "."
+end
+
+print "TIC-TAC-SLOP. you are X. q to give up."
+show()
+while winner() == "" do
+    let mv = input("your move (1-9): ")
+    if mv == "q" then
+        print "you forfeit. the slop accepts your surrender."
+        return
+    end
+    let i = -1
+    if isnum(mv) then i = num(mv) - 1 end
+    if i < 0 or i > 8 then
+        print "1 to 9, please."
+    elif at(i) != " " then
+        print "that square is taken."
+    else
+        put(i, "X")
+        if winner() == "" then cpu() end
+        show()
+    end
+end
+let w = winner()
+if w == "X" then print "you beat the slop. this will be reported."
+elif w == "O" then print "the slop wins. it usually does."
+else print "a draw. the slop respects you now." end

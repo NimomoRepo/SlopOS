@@ -1,0 +1,87 @@
+# slopquarium: watch the fish. press a key to stop, or give a number of frames.
+let frames = 100000
+if argc() > 1 and isnum(arg(1)) then frames = num(arg(1)) end
+let W = 70
+let H = 16
+let RIGHT = "><>|><(((*>|>=>|><})))*>"
+let LEFT = "<><|<*)))><|<=<|<*{((><"
+
+func fish(list, i)
+    let n = 0
+    let p = 0
+    while n < i do
+        p = find(sub(list, p, len(list)), "|") + p + 1
+        n = n + 1
+    end
+    let e = find(sub(list, p, len(list)), "|")
+    if e < 0 then return sub(list, p, len(list)) end
+    return sub(list, p, e)
+end
+
+# five fish: x, y, direction, kind, colour, all in strings of 3-digit fields
+let fx = ""
+let fy = ""
+let fd = ""
+let fk = ""
+let fc = ""
+func f3(n)
+    let s = str(n)
+    while len(s) < 3 do s = "0" + s end
+    return s
+end
+func g3(s, i)
+    return num(sub(s, i * 3, 3))
+end
+for i = 0 to 4 do
+    fx = fx + f3(rand(W - 12))
+    fy = fy + f3(1 + rand(H - 3))
+    fd = fd + f3(rand(2))
+    fk = fk + f3(rand(4))
+    fc = fc + f3(9 + rand(7))
+end
+func set3(s, i, v)
+    return sub(s, 0, i * 3) + f3(v) + sub(s, i * 3 + 3, len(s))
+end
+
+clear()
+let t = 0
+while t < frames do
+    for y = 0 to H - 1 do
+        gotoxy(0, y)
+        write " " * W
+    end
+    gotoxy(0, H)
+    if USE_color then color(2) end
+    let weed = ""
+    for x = 0 to W - 1 do
+        if (x * 7 + t / 3) % 11 == 0 then weed = weed + ")" elif x % 9 == 0 then weed = weed + "(" else weed = weed + "_" end
+    end
+    write weed
+    color(7)
+    for i = 0 to 4 do
+        let x = g3(fx, i)
+        let d = g3(fd, i)
+        let body = ""
+        if d == 0 then body = fish(RIGHT, g3(fk, i)) else body = fish(LEFT, g3(fk, i)) end
+        if USE_color then color(g3(fc, i)) end
+        gotoxy(x, g3(fy, i))
+        write body
+        color(7)
+        if d == 0 then x = x + 1 else x = x - 1 end
+        if x > W - len(body) - 1 then d = 1 end
+        if x < 1 then d = 0 end
+        fx = set3(fx, i, x)
+        fd = set3(fd, i, d)
+    end
+    if t % 4 == 0 then
+        gotoxy(rand(W), rand(H))
+        write "o"
+    end
+    gotoxy(0, H + 1)
+    write "slopquarium: any key to leave the fish alone"
+    if getkey() != "" then t = frames end
+    sleep(90)
+    t = t + 1
+end
+gotoxy(0, H + 2)
+print "the fish will be fine."

@@ -66,20 +66,30 @@ class SpmApplet extends Applet.IconApplet {
         if (!ports.length) {
             this.menu.addMenuItem(new PopupMenu.PopupMenuItem("no ports found in " + PORTS, { reactive: false }));
         }
-        let progs = new PopupMenu.PopupSubMenuMenuItem("Programs");
-        let libs = new PopupMenu.PopupSubMenuMenuItem("Libraries");
+        // one submenu per category (games, fun, sci, ...), sets and libraries last
+        let cats = {};
         for (let p of ports) {
-            let label = p.name + "  " + p.version + (p.installed ? "  (installed: click to run)" : "  (click to build)");
-            let item = new PopupMenu.PopupIconMenuItem(label, p.installed ? "emblem-ok-symbolic" : "document-save-symbolic", St.IconType.SYMBOLIC);
-            item.actor.tooltip_text = p.description;
-            item.connect("activate", () => {
-                if (p.installed && p.type === "bin") this._run(p.name);
-                else if (!p.installed) this._run("spm install " + p.name);
-            });
-            (p.type === "lib" ? libs : progs).menu.addMenuItem(item);
+            let c = p.type === "meta" ? "sets" : p.type === "lib" ? "libraries" : (p.category || "misc");
+            (cats[c] = cats[c] || []).push(p);
         }
-        this.menu.addMenuItem(progs);
-        this.menu.addMenuItem(libs);
+        let order = Object.keys(cats).filter(c => c !== "sets" && c !== "libraries").sort();
+        for (let c of ["sets", "libraries"]) if (cats[c]) order.push(c);
+        for (let c of order) {
+            let n = cats[c].filter(p => p.installed).length;
+            let sub = new PopupMenu.PopupSubMenuMenuItem(c + "  (" + n + "/" + cats[c].length + ")");
+            for (let p of cats[c]) {
+                let what = p.installed ? (p.type === "bin" ? "  (installed: click to run)" : "  (installed)") : "  (click to build)";
+                let item = new PopupMenu.PopupIconMenuItem(p.name + "  " + p.version + what,
+                    p.installed ? "emblem-ok-symbolic" : "document-save-symbolic", St.IconType.SYMBOLIC);
+                item.actor.tooltip_text = p.description;
+                item.connect("activate", () => {
+                    if (p.installed && p.type === "bin") this._run(p.name);
+                    else if (!p.installed) this._run("spm install " + p.name);
+                });
+                sub.menu.addMenuItem(item);
+            }
+            this.menu.addMenuItem(sub);
+        }
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         let add = (label, icon, argv) => {
             let it = new PopupMenu.PopupIconMenuItem(label, icon, St.IconType.FULLCOLOR);

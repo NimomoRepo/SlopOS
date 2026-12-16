@@ -1,0 +1,10 @@
+name=slopquarium
+version=1.0
+type=bin
+category=fun
+description=an aquarium of slop fish. any key ends it: slopquarium [frames]
+depends=
+sources=main.slop
+use=+color
+use.color=colourful fish and green seaweed
+author=the SlopOS slop collective

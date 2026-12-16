@@ -1,0 +1,10 @@
+name=tictactoe
+version=1.0
+type=bin
+category=games
+description=noughts and crosses against the slop, which never loses on purpose
+depends=
+sources=main.slop
+use=+color
+use.color=X in green, O in red
+author=the SlopOS slop collective

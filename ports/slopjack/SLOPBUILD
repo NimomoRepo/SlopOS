@@ -1,0 +1,8 @@
+name=slopjack
+version=1.0
+type=bin
+category=games
+description=blackjack against the slop dealer. bet slopcoins, lose slopcoins
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

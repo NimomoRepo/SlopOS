@@ -1,0 +1,8 @@
+name=slop-tools
+version=1.0
+type=meta
+category=virtual
+description=the useful slop: text, maths, calendar, clocks, dice, system stats
+depends=hello todo calc primes rot13 slopwc caesar morse piglatin slopsum wordfreq factor base mandelbrot collatz cal bigclock pomodoro passgen roll slopstat
+sources=
+author=the SlopOS slop collective

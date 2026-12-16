@@ -1,0 +1,54 @@
+# rps: rock, paper, scissors. with USE=spock: lizard and spock too.
+use libslop
+
+let moves = "rock|paper|scissors"
+let rules = "scissors cuts paper|paper covers rock|rock crushes scissors"
+if USE_spock then
+    moves = moves + "|lizard|spock"
+    rules = rules + "|rock crushes lizard|lizard poisons spock|spock smashes scissors|scissors decapitates lizard"
+    rules = rules + "|lizard eats paper|paper disproves spock|spock vaporizes rock"
+end
+# the rule where a beats b, or ""
+func beats(a, b)
+    for i = 0 to count(rules) - 1 do
+        let r = item(rules, i)
+        if startswith(r, a + " ") and sub(r, len(r) - len(b), len(b)) == b then return r end
+    end
+    return ""
+end
+func expand(m)
+    for i = 0 to count(moves) - 1 do
+        let full = item(moves, i)
+        if m == full or (len(m) > 0 and startswith(full, m) and m != "s") then return full end
+    end
+    if m == "sc" or (m == "s" and not USE_spock) then return "scissors" end
+    if m == "sp" then return "spock" end
+    return ""
+end
+
+let rounds = 3
+if argc() > 1 and isnum(arg(1)) then rounds = num(arg(1)) end
+let you = 0
+let slop = 0
+print "best of " + str(rounds) + ". moves: " + replace(moves, "|", ", ") + " (or the first letters)"
+for r = 1 to rounds do
+    let m = ""
+    while m == "" do
+        m = expand(lower(input("round " + str(r) + ", your move: ")))
+        if m == "" then print "that's not a move." end
+    end
+    let c = pick(moves)
+    write "you: " + m + ", the slop: " + c + ". "
+    if m == c then print "a tie. nobody is slopped."
+    elif beats(m, c) != "" then
+        print beats(m, c) + ". you win the round!"
+        you = you + 1
+    else
+        print beats(c, m) + ". the slop wins the round."
+        slop = slop + 1
+    end
+end
+print "final: you " + str(you) + ", the slop " + str(slop) + "."
+if you > slop then print "victory! the slop demands a rematch."
+elif slop > you then print "the slop wins. as foretold."
+else print "a draw. a perfectly balanced slop." end

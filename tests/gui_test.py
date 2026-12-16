@@ -164,7 +164,7 @@ try:
     v.keys("echo typed-in-slopde > /tmp/gui.txt\n")
     check("keyboard -> terminal window -> shell", v.sh("cat /tmp/gui.txt", "typed-in-slopde"))
 
-    # start menu -> Slop Store -> "Get" on the first card (calc)
+    # start menu -> Slop Store -> "Get" on the first card (8ball: ports are sorted)
     v.click(50, 747)
     time.sleep(.6)
     scr = v.screen()
@@ -174,7 +174,7 @@ try:
     time.sleep(1.2)
     v.save("store")
     v.click(417, 266)
-    check("Store 'Get' builds and installs calc", v.sh("sleep 8; ls /usr/local/bin", "calc", 40))
+    check("Store 'Get' builds and installs 8ball", v.sh("sleep 8; ls /usr/local/bin", "8ball", 40))
     v.save("store_get")
 
     # Task Manager and BusyBox sh, from the start menu

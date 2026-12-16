@@ -1,0 +1,8 @@
+name=8ball
+version=1.0
+type=bin
+category=fun
+description=ask the magic slop ball a yes/no question: 8ball <question>
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

@@ -1,0 +1,8 @@
+name=libmath
+version=1.0
+type=lib
+category=dev-slop
+description=integer maths: gcd, pow, isqrt, primes, bases. no floats were harmed
+depends=
+sources=math.slop
+author=the SlopOS slop collective

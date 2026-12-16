@@ -1,0 +1,11 @@
+name=bigtext
+version=1.0
+type=bin
+category=fun
+description=BIG LETTERS for your terminal: bigtext <text>
+depends=libfont color?( libcolor )
+sources=main.slop color?( color.slop )
+use=+color fill-slop
+use.color=every line a rainbow
+use.fill-slop=draw the letters with $ instead of #
+author=the SlopOS slop collective

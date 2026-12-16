@@ -1,0 +1,10 @@
+name=cal
+version=1.0
+type=bin
+category=app-misc
+description=a calendar, today marked: cal [month year]
+depends=libslop
+sources=main.slop
+use=+color
+use.color=today in green instead of [brackets]
+author=the SlopOS slop collective

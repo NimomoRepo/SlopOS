@@ -1,0 +1,8 @@
+name=rainbow
+version=1.0
+type=bin
+category=fun
+description=taste the rainbow: rainbow <text>, or rainbow -f <file>
+depends=libcolor libslop
+sources=main.slop
+author=the SlopOS slop collective

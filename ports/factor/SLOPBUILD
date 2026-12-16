@@ -1,0 +1,8 @@
+name=factor
+version=1.0
+type=bin
+category=sci
+description=prime factors: factor <n>...
+depends=libmath
+sources=main.slop
+author=the SlopOS slop collective

@@ -1,0 +1,8 @@
+name=slopstat
+version=1.0
+type=bin
+category=sys-apps
+description=how is the machine doing? load, memory and uptime, with bars
+depends=libcolor libslop
+sources=main.slop
+author=the SlopOS slop collective

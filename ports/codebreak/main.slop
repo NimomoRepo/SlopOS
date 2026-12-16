@@ -1,0 +1,50 @@
+# codebreak: the slop picks 4 digits from 1 to 6. you have 10 tries.
+#   * = right digit, right place    o = right digit, wrong place
+let code = ""
+for i = 1 to 4 do code = code + str(1 + rand(6)) end
+if argc() > 1 and len(arg(1)) == 4 then code = arg(1) end
+
+func score(g)
+    let black = ""
+    let restc = ""
+    let restg = ""
+    for i = 0 to 3 do
+        if sub(g, i, 1) == sub(code, i, 1) then black = black + "*"
+        else
+            restc = restc + sub(code, i, 1)
+            restg = restg + sub(g, i, 1)
+        end
+    end
+    let white = ""
+    for i = 0 to len(restg) - 1 do
+        let p = find(restc, sub(restg, i, 1))
+        if p >= 0 then
+            white = white + "o"
+            restc = sub(restc, 0, p) + sub(restc, p + 1, len(restc))
+        end
+    end
+    return black + white
+end
+func valid(g)
+    if len(g) != 4 then return false end
+    for i = 0 to 3 do
+        if find("123456", sub(g, i, 1)) < 0 then return false end
+    end
+    return true
+end
+
+print "CODEBREAK. four digits, each 1 to 6. ten tries."
+let t = 0
+let won = false
+while t < 10 and not won do
+    let g = input("try " + str(t + 1) + ": ")
+    if not valid(g) then print "four digits from 1 to 6, like 1234."
+    else
+        t = t + 1
+        let s = score(g)
+        print "      " + g + "  " + s
+        if s == "****" then won = true end
+    end
+end
+if won then print "cracked in " + str(t) + "! the slop vault is open."
+else print "locked out. the code was " + code + "." end

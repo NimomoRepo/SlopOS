@@ -1,0 +1,9 @@
+name=hangman
+version=1.0
+type=bin
+category=games
+description=guess the word before the slop bucket overflows
+depends=libslop
+sources=main.slop
+message=hangman <word> lets a friend pick the word.
+author=the SlopOS slop collective

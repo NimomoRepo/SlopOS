@@ -1,0 +1,16 @@
+# 8ball: the magic slop ball knows all. it just doesn't care.
+use libslop
+
+let a = "It is certain (it compiled once).|Without a doubt. With some slop.|Yes, ship it.|Most likely, per my last email."
+a = a + "|Signs point to slop.|Ask again after the standup.|Reply hazy, the vibes are buffering.|Cannot predict now, the cloud is down."
+a = a + "|Better not tell you now, legal is watching.|Don't count on it.|My sources (a README) say no.|Very doubtful. Very sloppy."
+let q = ""
+for i = 1 to argc() - 1 do q = q + " " + arg(i) end
+if q == "" then q = input("ask the slop ball: ") end
+print "        ____"
+print "      /  8   \\"
+print "     |  ~~~~  |"
+print "      \\_____/"
+print ""
+print "you asked:" + q
+print "the slop ball says: " + pick(a)

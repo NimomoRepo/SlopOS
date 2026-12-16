@@ -1,0 +1,32 @@
+# collatz: halve it if even, 3n+1 if odd, until you hit 1. (it always does. probably.)
+use libslop
+
+let n = 27
+if argc() > 1 and isnum(arg(1)) then n = num(arg(1)) end
+if n < 1 then
+    print "positive numbers only"
+    return
+end
+let start = n
+let steps = 0
+let peak = n
+let path = str(n)
+while n != 1 do
+    if n % 2 == 0 then n = n / 2 else n = 3 * n + 1 end
+    steps = steps + 1
+    if n > peak then peak = n end
+    if steps <= 12 then path = path + " -> " + str(n) end
+end
+if steps > 12 then path = path + " -> ... -> 1" end
+print path
+print str(start) + " reaches 1 in " + str(steps) + " steps, peaking at " + str(peak) + "."
+let bars = "_.-=*#"
+let chart = ""
+n = start
+let i = 0
+while n != 1 and i < 70 do
+    chart = chart + sub(bars, min(5, n * 6 / (peak + 1)), 1)
+    if n % 2 == 0 then n = n / 2 else n = 3 * n + 1 end
+    i = i + 1
+end
+print "[" + chart + "]"

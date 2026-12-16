@@ -1,0 +1,10 @@
+name=slordle
+version=1.0
+type=bin
+category=games
+description=guess the five-letter word in six tries. it's wordle, but slop
+depends=libslop
+sources=main.slop
+use=+color
+use.color=green and yellow letters instead of [x] and (x)
+author=the SlopOS slop collective

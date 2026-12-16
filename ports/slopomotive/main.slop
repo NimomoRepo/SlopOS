@@ -1,0 +1,55 @@
+# slopomotive: choo choo. slopomotive [delay-ms]
+let T0 = "      ====        ________                ___________ "
+let T1 = "  _D _|  |_______/        \\__I_I_____===__|_________| "
+let T2 = "   |(_)---  |   H\\________/ |   |        =|___ ___|  "
+let T3 = "   /     |  |   H  |  |     |   |  SLOP   ||_| |_||  "
+let T4 = "  |      |  |   H  |__--------------------| [___] |  "
+let T5 = "  | ________|___H__/__|_____/[][]~\\_______|       |  "
+let T6 = "  |/ |   |-----------I_____I [][] []  D   |=======|__"
+let T7 = "__/ =| o |=-~~\\  /~~\\  /~~\\  /~~\\ ____Y___________|__"
+let T8 = " |/-=|___|=    ||    ||    ||    |_____/~\\___/        "
+let T9 = "  \\_/      \\O=====O=====O=====O_/      \\_/            "
+let W = len(T0)
+let delay = 40
+if argc() > 1 and isnum(arg(1)) then delay = num(arg(1)) end
+
+func row(i)
+    if i == 0 then return T0 end
+    if i == 1 then return T1 end
+    if i == 2 then return T2 end
+    if i == 3 then return T3 end
+    if i == 4 then return T4 end
+    if i == 5 then return T5 end
+    if i == 6 then return T6 end
+    if i == 7 then return T7 end
+    if i == 8 then return T8 end
+    return T9
+end
+func visible(s, x)
+    # the part of s that's on a 79-column screen when it starts at column x
+    let start = 0
+    if x < 0 then start = -x end
+    let n = len(s) - start
+    if x + len(s) > 79 then n = 79 - x - start end
+    if n < 0 then return "" end
+    return sub(s, start, n)
+end
+
+clear()
+let x = 79
+while x > -W do
+    for i = 0 to 9 do
+        let col = x
+        if col < 0 then col = 0 end
+        gotoxy(0, 3 + i)
+        write " " * 79
+        gotoxy(col, 3 + i)
+        write visible(row(i), x)
+    end
+    gotoxy(0, 14)
+    if x > 20 and x < 40 then write "  choo choo!          " else write "                      " end
+    sleep(delay)
+    x = x - 2
+end
+gotoxy(0, 15)
+print "the slopomotive has left the station."

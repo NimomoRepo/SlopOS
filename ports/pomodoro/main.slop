@@ -1,0 +1,27 @@
+# pomodoro: work for 25 minutes, then take a break. any key stops it.
+use libcolor
+use libslop
+
+let secs = 25 * 60
+if argc() > 1 and isnum(arg(1)) then secs = num(arg(1)) * 60 end
+if argc() > 2 and arg(1) == "-s" and isnum(arg(2)) then secs = num(arg(2)) end
+let start = now()
+let left = secs
+print "focus time: " + str(secs / 60) + " min " + str(secs % 60) + " s. any key gives up."
+let quit = false
+while left > 0 and not quit do
+    left = secs - (now() - start)
+    if left < 0 then left = 0 end
+    write chr(13) + "  " + padzero(left / 60, 2) + ":" + padzero(left % 60, 2) + "  "
+    cwrite(10, bar(secs - left, secs, 40))
+    write "  "
+    let k = 0
+    while k < 5 and left > 0 do
+        if getkey() != "" then quit = true end
+        sleep(100)
+        k = k + 1
+    end
+    if quit then left = 0 end
+end
+print ""
+if quit then print "stopped early. the slop understands." else print "done! take a break, you've earned some slop." end

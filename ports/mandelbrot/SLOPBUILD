@@ -1,0 +1,10 @@
+name=mandelbrot
+version=1.0
+type=bin
+category=sci
+description=the Mandelbrot set in ASCII, with integer maths only: mandelbrot [width] [iterations]
+depends=
+sources=main.slop
+use=+color
+use.color=colour by escape time
+author=the SlopOS slop collective

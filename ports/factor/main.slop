@@ -1,0 +1,37 @@
+# factor: 360 = 2^3 * 3^2 * 5
+use libmath
+
+if argc() < 2 then
+    print "usage: factor <number>..."
+    return
+end
+for a = 1 to argc() - 1 do
+    if not isnum(arg(a)) or num(arg(a)) < 1 then print arg(a) + ": not a positive number"
+    else
+        let n = num(arg(a))
+        let out = ""
+        let d = 2
+        let m = n
+        while d * d <= m do
+            let e = 0
+            while m % d == 0 do
+                m = m / d
+                e = e + 1
+            end
+            if e > 0 then
+                if out != "" then out = out + " * " end
+                out = out + str(d)
+                if e > 1 then out = out + "^" + str(e) end
+            end
+            if d == 2 then d = 3 else d = d + 2 end
+        end
+        if m > 1 then
+            if out != "" then out = out + " * " end
+            out = out + str(m)
+        end
+        if n == 1 then out = "1 (the loneliest number)" end
+        write str(n) + " = " + out
+        if isprime(n) then write "  (prime!)" end
+        print ""
+    end
+end

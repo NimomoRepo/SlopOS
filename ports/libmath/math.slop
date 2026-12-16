@@ -1,0 +1,103 @@
+# libmath - integer maths for SlopScript. SlopScript has no floats, so
+# neither do we. Everything here works on plain integers.
+
+func gcd(a, b)
+    if a < 0 then a = -a end
+    if b < 0 then b = -b end
+    while b != 0 do
+        let t = a % b
+        a = b
+        b = t
+    end
+    return a
+end
+
+func lcm(a, b)
+    if a == 0 or b == 0 then return 0 end
+    return a / gcd(a, b) * b
+end
+
+func pow(b, e)
+    let r = 1
+    while e > 0 do
+        r = r * b
+        e = e - 1
+    end
+    return r
+end
+
+# integer square root (Newton's method, rounded down)
+func isqrt(n)
+    if n < 2 then return n end
+    let x = n
+    let y = (x + 1) / 2
+    while y < x do
+        x = y
+        y = (x + n / x) / 2
+    end
+    return x
+end
+
+func factorial(n)
+    let r = 1
+    for i = 2 to n do r = r * i end
+    return r
+end
+
+func isprime(n)
+    if n < 2 then return false end
+    if n < 4 then return true end
+    if n % 2 == 0 then return false end
+    let d = 3
+    while d * d <= n do
+        if n % d == 0 then return false end
+        d = d + 2
+    end
+    return true
+end
+
+func fib(n)
+    let a = 0
+    let b = 1
+    for i = 1 to n do
+        let t = a + b
+        a = b
+        b = t
+    end
+    return a
+end
+
+func clamp(x, lo, hi)
+    if x < lo then return lo end
+    if x > hi then return hi end
+    return x
+end
+
+# n in base b (2..36), as a string
+func tobase(n, b)
+    let digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    if n == 0 then return "0" end
+    let neg = n < 0
+    if neg then n = -n end
+    let s = ""
+    while n > 0 do
+        s = sub(digits, n % b, 1) + s
+        n = n / b
+    end
+    if neg then s = "-" + s end
+    return s
+end
+
+# a string in base b back to a number; -1 if it isn't one
+func frombase(s, b)
+    let digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    s = lower(s)
+    if s == "" then return -1 end
+    let n = 0
+    for i = 0 to len(s) - 1 do
+        let d = find(digits, sub(s, i, 1))
+        if d < 0 or d >= b then return -1 end
+        n = n * b + d
+    end
+    return n
+end

@@ -1,0 +1,58 @@
+# libfont - a 5x5 block font. bigtext("slop", "#") gives you five lines of
+# big letters, joined with newlines. Unknown characters come out as spaces.
+# (a library's top-level code runs after the program, so the data lives in
+# functions)
+func fontchars()
+    return "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.:-+$ "
+end
+func fontdata()
+    let d = ""
+    d = d + ".###.#...#######...##...#####.#...#####.#...#####..#####....#....#.....####"
+    d = d + "####.#...##...##...#####.######....####.#....###########....####.#....#...."
+    d = d + ".#####....#..###...#.###.#...##...#######...##...######..#....#....#..#####"
+    d = d + "..###...#....#.#..#..##..#...##..#.###..#..#.#...##....#....#....#....#####"
+    d = d + "#...###.###.#.##...##...##...###..##.#.##..###...#.###.#...##...##...#.###."
+    d = d + "####.#...#####.#....#.....###.#...##.#.##..#..##.#####.#...#####.#..#.#...#"
+    d = d + ".#####.....###.....#####.#####..#....#....#....#..#...##...##...##...#.###."
+    d = d + "#...##...##...#.#.#...#..#...##...##.#.###.###...##...#.#.#...#...#.#.#...#"
+    d = d + "#...#.#.#...#....#....#..#####...#...#...#...#####.###.#..###.#.###..#.###."
+    d = d + "..#...##....#....#...###..###.#...#..##..#...#########.....#.###.....#####."
+    d = d + "#..#.#..#.#####...#....#.######....####.....#####..###.#....####.#...#.###."
+    d = d + "#####....#...#...#....#...###.#...#.###.#...#.###..###.#...#.####....#.###."
+    d = d + "..#....#....#.........#...###.#...#..##........#........................#.."
+    d = d + ".......#.........#.................#####.................#...###...#......."
+    d = d + ".#####.#...###...#.#####.........................."
+    return d
+end
+
+# one row (0-4) of one character, '#' for ink and '.' for paper
+func glyphrow(c, row)
+    let i = find(fontchars(), upper(c))
+    if i < 0 or c == "" then i = find(fontchars(), " ") end
+    return sub(fontdata(), i * 25 + row * 5, 5)
+end
+
+func bigline(s, row, fill)
+    let out = ""
+    let data = fontdata()
+    let chars = fontchars()
+    for i = 0 to len(s) - 1 do
+        let gi = find(chars, upper(sub(s, i, 1)))
+        if gi < 0 then gi = find(chars, " ") end
+        let g = sub(data, gi * 25 + row * 5, 5)
+        for k = 0 to 4 do
+            if sub(g, k, 1) == "#" then out = out + fill else out = out + " " end
+        end
+        out = out + " "
+    end
+    return out
+end
+
+func bigtext(s, fill)
+    let out = ""
+    for row = 0 to 4 do
+        out = out + bigline(s, row, fill)
+        if row < 4 then out = out + "\n" end
+    end
+    return out
+end

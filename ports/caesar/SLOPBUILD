@@ -1,0 +1,8 @@
+name=caesar
+version=1.0
+type=bin
+category=app-text
+description=rot13's bigger sibling: caesar <shift> <text> (-d to decode)
+depends=
+sources=main.slop
+author=the SlopOS slop collective

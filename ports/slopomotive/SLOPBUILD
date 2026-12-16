@@ -1,0 +1,9 @@
+name=slopomotive
+version=1.0
+type=bin
+category=fun
+description=a slop train crosses your terminal (sl, the classic typo punishment)
+depends=
+sources=main.slop
+message=it's what you get for typing ls wrong.
+author=the SlopOS slop collective

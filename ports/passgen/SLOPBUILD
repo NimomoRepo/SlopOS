@@ -1,0 +1,10 @@
+name=passgen
+version=1.0
+type=bin
+category=app-misc
+description=passwords and passphrases: passgen [length] [count], passgen -w [words]
+depends=libslop
+sources=main.slop
+use=+symbols
+use.symbols=use !@#$%&*?- in passwords too
+author=the SlopOS slop collective

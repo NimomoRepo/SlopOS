@@ -1,0 +1,8 @@
+name=morse
+version=1.0
+type=bin
+category=app-text
+description=text to morse and back: morse <text>, morse -d '.- -...'
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

@@ -1,0 +1,8 @@
+name=slopify
+version=1.0
+type=bin
+category=fun
+description=translate any text into fluent slop: slopify <text>
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

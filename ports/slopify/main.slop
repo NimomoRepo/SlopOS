@@ -1,0 +1,35 @@
+# slopify: make any sentence sloppier.
+use libslop
+
+let swaps = "good=sloppy|great=extremely sloppy|bad=artisanal|code=slop|program=slop|computer=slop machine"
+swaps = swaps + "|fast=blazingly fast|work=vibe|works=vibes|bug=feature|bugs=features|test=vibe check|tests=vibe checks"
+swaps = swaps + "|fix=slop over|the=teh|is=iz|and=&|you=u|very=hella|hello=sup|world=slopverse|meeting=sync|idea=synergy"
+let tails = " (slop)| fr fr| no cap| (in bed)| at scale| :)| ...probably"
+let text = ""
+for i = 1 to argc() - 1 do
+    if i > 1 then text = text + " " end
+    text = text + arg(i)
+end
+if text == "" then text = input("say something: ") end
+
+let out = ""
+let wordc = fields(text, " ")
+for i = 0 to wordc - 1 do
+    let w = field(text, " ", i)
+    let lw = lower(w)
+    let punct = ""
+    while len(lw) > 0 and find(".,!?", sub(lw, len(lw) - 1, 1)) >= 0 do
+        punct = sub(lw, len(lw) - 1, 1) + punct
+        lw = sub(lw, 0, len(lw) - 1)
+    end
+    let p = find("|" + swaps + "|", "|" + lw + "=")
+    if p >= 0 then
+        let rest = sub(swaps, p + len(lw) + 1, len(swaps))
+        let e = find(rest, "|")
+        if e >= 0 then rest = sub(rest, 0, e) end
+        w = rest + punct
+    end
+    if i > 0 then out = out + " " end
+    out = out + w
+end
+print out + pick(tails)

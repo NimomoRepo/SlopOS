@@ -1,0 +1,23 @@
+# rainbow: every character its own colour (lolcat, but slop)
+use libcolor
+use libslop
+
+if argc() > 2 and arg(1) == "-f" then
+    let t = readfile(arg(2))
+    if t == "" and not exists(arg(2)) then
+        print "rainbow: no such file: " + arg(2)
+        return
+    end
+    for i = 0 to fields(t, "\n") - 1 do
+        let l = field(t, "\n", i)
+        if l != "" or i < fields(t, "\n") - 1 then rainbow(l) end
+    end
+    return
+end
+let text = ""
+for i = 1 to argc() - 1 do
+    if i > 1 then text = text + " " end
+    text = text + arg(i)
+end
+if text == "" then text = "double rainbow slop, all the way across the terminal" end
+rainbow(text)

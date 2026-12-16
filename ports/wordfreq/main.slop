@@ -1,0 +1,60 @@
+# wordfreq: count the words in a file and show the top ones.
+use libslop
+
+if argc() < 2 then
+    print "usage: wordfreq <file> [how many]"
+    return
+end
+let t = lower(readfile(arg(1)))
+if t == "" then
+    print "wordfreq: " + arg(1) + " is empty or missing"
+    return
+end
+let top = 10
+if argc() > 2 and isnum(arg(2)) then top = num(arg(2)) end
+let letters = "abcdefghijklmnopqrstuvwxyz'"
+# the words, "|a|b|c|", and their counts, 5 digits each, in the same order
+let ws = "|"
+let cs = ""
+let total = 0
+func addword(w)
+    total = total + 1
+    let p = find(ws, "|" + w + "|")
+    if p < 0 then
+        ws = ws + w + "|"
+        cs = cs + "00001"
+        return
+    end
+    let k = 0
+    for i = 0 to p - 1 do
+        if sub(ws, i, 1) == "|" then k = k + 1 end
+    end
+    let c = num(sub(cs, k * 5, 5)) + 1
+    cs = sub(cs, 0, k * 5) + padzero(c, 5) + sub(cs, k * 5 + 5, len(cs))
+end
+let cur = ""
+for i = 0 to len(t) do
+    let c = sub(t, i, 1)
+    if c != "" and find(letters, c) >= 0 then cur = cur + c
+    else
+        if len(cur) > 1 then addword(cur) end
+        cur = ""
+    end
+end
+let n = len(cs) / 5
+print str(total) + " words, " + str(n) + " different. the top " + str(min(top, n)) + ":"
+let used = ""
+for r = 1 to min(top, n) do
+    let best = -1
+    let bc = 0
+    for k = 0 to n - 1 do
+        let c = num(sub(cs, k * 5, 5))
+        if c > bc and find(used, "," + str(k) + ",") < 0 then
+            bc = c
+            best = k
+        end
+    end
+    used = used + "," + str(best) + ","
+    let word = field(sub(ws, 1, len(ws)), "|", best)
+    print padleft(str(r), 3) + ". " + padright(word, 14) + padleft(str(bc), 5) + "  " + "#" * min(bc, 40)
+end

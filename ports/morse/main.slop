@@ -1,0 +1,44 @@
+# morse: dots, dashes, and slashes between words.
+use libslop
+
+let CH = "abcdefghijklmnopqrstuvwxyz0123456789"
+let CODE = ".-|-...|-.-.|-..|.|..-.|--.|....|..|.---|-.-|.-..|--|-.|---|.--.|--.-|.-.|...|-|..-|...-|.--|-..-|-.--|--.."
+CODE = CODE + "|-----|.----|..---|...--|....-|.....|-....|--...|---..|----."
+
+let text = ""
+let decode = argc() > 1 and arg(1) == "-d"
+let from = 1
+if decode then from = 2 end
+for i = from to argc() - 1 do
+    if i > from then text = text + " " end
+    text = text + arg(i)
+end
+if text == "" then
+    print "usage: morse <text>   or   morse -d <code>"
+    return
+end
+let out = ""
+if decode then
+    let n = fields(text, " ")
+    for i = 0 to n - 1 do
+        let c = field(text, " ", i)
+        if c == "/" then out = out + " "
+        elif c != "" then
+            let found = "?"
+            for k = 0 to 35 do
+                if item(CODE, k) == c then found = sub(CH, k, 1) end
+            end
+            out = out + found
+        end
+    end
+else
+    text = lower(text)
+    for i = 0 to len(text) - 1 do
+        let c = sub(text, i, 1)
+        let k = find(CH, c)
+        if c == " " then out = out + "/ "
+        elif k >= 0 then out = out + item(CODE, k) + " "
+        end
+    end
+end
+print trim(out)

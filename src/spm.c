@@ -34,12 +34,12 @@
 #define SPM_VERSION "2.0"
 #define SPM_SLOPC_VERSION "0.5"
 #define REPO "slopports"
-#define MAXPKG 64
-#define MAXML 48
+#define MAXPKG 128
+#define MAXML 128
 #define MAXFLAGS 8
 
 typedef struct {
-    char name[32], version[16], type[8], cat[24], desc[96], depends[160], sources[200], author[48], msg[160];
+    char name[32], version[16], type[8], cat[24], desc[96], depends[600], sources[300], author[48], msg[160];
     char dir[FS_PATH];
     int own;                         /* not from the ports tree: spm new / spm build <dir> */
     int nflags;
@@ -48,7 +48,7 @@ typedef struct {
 } port;
 
 typedef struct {
-    char version[16], type[8], cat[24], depends[160], use[96], file[FS_PATH], port[FS_PATH];
+    char version[16], type[8], cat[24], depends[600], use[96], file[FS_PATH], port[FS_PATH];
     char srchash[20], filehash[20], libs[200];
 } rec;
 
@@ -193,7 +193,7 @@ static int parse_port(const char *dir, port *p, int quiet) {
         if (!n || ls[0] == '#') continue;
         const char *eq = memchr(ls, '=', n);
         if (!eq) continue;
-        char key[24], valb[256];
+        char key[24], valb[640];
         size_t kl = (size_t)(eq - ls), vl = n - kl - 1;
         if (kl >= sizeof key) continue;
         memcpy(key, ls, kl); key[kl] = 0;
@@ -229,8 +229,8 @@ static int parse_port(const char *dir, port *p, int quiet) {
         p->nflags++;
     }
     if (!valid_name(p->name)) { if (!quiet) fail("%s/SLOPBUILD: missing or invalid name", dir); return -1; }
-    if (strcmp(p->type, "bin") && strcmp(p->type, "lib")) { if (!quiet) fail("%s: type must be bin or lib", p->name); return -1; }
-    if (!p->sources[0]) { if (!quiet) fail("%s: no sources listed", p->name); return -1; }
+    if (strcmp(p->type, "bin") && strcmp(p->type, "lib") && strcmp(p->type, "meta")) { if (!quiet) fail("%s: type must be bin, lib or meta", p->name); return -1; }
+    if (!p->sources[0] && strcmp(p->type, "meta")) { if (!quiet) fail("%s: no sources listed", p->name); return -1; }
     if (!p->version[0]) kstrlcpy(p->version, "0.0", sizeof p->version);
     char parent[FS_PATH];
     fs_parent(dir, parent);
@@ -424,7 +424,7 @@ static void expand(const port *p, uint32_t use, const char *s, char *out, size_t
             const char *in = ++s;
             int depth = 1;
             while (*s) { if (*s == '(') depth++; else if (*s == ')' && !--depth) break; s++; }
-            char inner[256], sub[256];
+            char inner[640], sub[640];
             size_t il = (size_t)(s - in);
             if (*s) s++;
             if (il >= sizeof inner) il = sizeof inner - 1;
@@ -479,7 +479,7 @@ static int read_rec(const char *name, rec *r) {
 static int is_installed(const char *name) { rec r; return read_rec(name, &r) == 0; }
 
 static char world_path[FS_PATH], log_path[FS_PATH], cache_dir[FS_PATH], news_path[FS_PATH], stamp_path[FS_PATH];
-static char world_buf[2048];
+static char world_buf[4096];
 static void world_load(void) {
     fs_node *f = fs_lookup(world_path);
     world_buf[0] = 0;
@@ -572,6 +572,13 @@ static const struct { const char *id, *date, *title, *body; } news[] = {
       "each of its files, and spm checks them before it builds anything. If you edit\n"
       "a port in place, run 'spm manifest <dir>' afterwards. Your own ports (spm new)\n"
       "don't need one. 'spm sync' verifies the whole tree." },
+    { "2026-12-16-ports-51", "2026-12-16", "The ports tree tripled: 51 ports, and sets",
+      "36 new ports: games (tictactoe, hangman, slopjack, slordle, life, codebreak, rps),\n"
+      "toys (bigtext, rainbow, 8ball, excuse, slopomotive, slopquarium, slopify), text tools\n"
+      "(caesar, morse, piglatin, slopsum, wordfreq), maths (factor, base, mandelbrot,\n"
+      "collatz), cal, bigclock, pomodoro, passgen, roll, slopstat, and four new libraries\n"
+      "(libmath, libcolor, libgrid, libfont). 'spm categories' shows the lot. New: sets.\n"
+      "'spm install slop-games' (or slop-fun, slop-tools) installs a whole category." },
 };
 #define NNEWS ((int)(sizeof news / sizeof news[0]))
 static int news_read(int i) {
@@ -622,7 +629,7 @@ static void flags_header(const port *p, uint32_t use, char *out, size_t n) {
 }
 /* the sources (with USE applied), concatenated. kmalloc'd; NULL with a message on error */
 static char *gather(const port *p, uint32_t use, int *nfiles, int *lines, uint64_t *srch, int show) {
-    char srcs[256], fname[48], path[FS_PATH];
+    char srcs[400], fname[48], path[FS_PATH];
     expand(p, use, p->sources, srcs, sizeof srcs);
     size_t cap = 1024, len = 0;
     char *src = kmalloc(cap);
@@ -777,7 +784,7 @@ static int resolve(port *p, int force, int deep) {
     if (mln == MAXML) { fail("that's more than %d packages. even slop has limits", MAXML); return -1; }
     kstrlcpy(stk[stkn++], p->name, 32);
     uint32_t use = port_use(p);
-    char deps[256], d[48];
+    char deps[640], d[48];
     expand(p, use, p->depends, deps, sizeof deps);
     int dep_in_list = 0;
     char relink[32] = "";
@@ -818,6 +825,7 @@ static int resolve(port *p, int force, int deep) {
         else if (deep) {
             char h[20], which[32];
             if (c < 0) { /* the port went backwards: leave the newer one alone */ }
+            else if (!strcmp(p->type, "meta")) { /* a set: nothing built, nothing to relink */ }
             else if (use_mask_of(p, r.use) != use) { it.act = 'R'; kstrlcpy(it.why, "USE changed", sizeof it.why); }
             else if (hex64(source_hash(p, use), h), r.srchash[0] && strcmp(h, r.srchash)) { it.act = 'R'; kstrlcpy(it.why, "sources changed", sizeof it.why); }
             else if (dep_in_list && feature("relink")) { it.act = 'r'; ksnprintf(it.why, sizeof it.why, "relink: %s is being rebuilt", relink); }
@@ -827,7 +835,7 @@ static int resolve(port *p, int force, int deep) {
     if (!it.act) return 0;
     it.p = *p;
     it.use = use;
-    it.binary = !dep_in_list && predict_binary(p, use);
+    it.binary = !dep_in_list && strcmp(p->type, "meta") && predict_binary(p, use);
     ml[mln++] = it;
     return 0;
 }
@@ -990,6 +998,31 @@ static int build_item(item *it, int idx, int total) {
 
     if (feature("manifest") || p->own) { if (verify_manifest(p)) return -1; }
 
+    if (!strcmp(p->type, "meta")) {
+        /* a set: everything it lists is already merged above it in the list */
+        char deps[640], rb[1200], path[FS_PATH];
+        expand(p, it->use, p->depends, deps, sizeof deps);
+        int n = 0;
+        char d[48];
+        for (const char *q = deps; (q = word(q, d, sizeof d));) n++;
+        emsg("%s is a set of %d packages: nothing to compile, they're all in", atomv, n);
+        ksnprintf(rb, sizeof rb, "name=%s\nversion=%s\ntype=meta\ncategory=%s\ndepends=%s\nuse=\nfile=\nport=%s\nbuilt=%u\n",
+                  p->name, p->version, p->cat, deps, p->dir, (uint32_t)time(0));
+        path2(path, p_db, p->name);
+        if (!fs_write(path, rb, strlen(rb))) { fail("could not record %s in the database", p->name); return -1; }
+        emsg("%s merged.", atomv);
+        if (it->target && !o_oneshot && !in_world(p->name)) {
+            emsg("Recording %s/%s in \"world\" favorites file...", p->cat, p->name);
+            world_add(p->name);
+        }
+        log_event("merge", atomv, timer_ms() - t0);
+        colored(C_GREEN, ">>> ");
+        kprintf("Completed (%d of %d) ", idx, total);
+        colored(C_GREEN, atomv);
+        kprintf("::%s\n", repo_of(p));
+        return 0;
+    }
+
     int nfiles, lines;
     uint64_t srch;
     char err[200];
@@ -1010,7 +1043,7 @@ static int build_item(item *it, int idx, int total) {
         nap(60);
     } else {
         emsg("Unpacking source...");
-        char fname[48], srcs[256];
+        char fname[48], srcs[400];
         expand(p, it->use, p->sources, srcs, sizeof srcs);
         for (const char *s = srcs; (s = word(s, fname, sizeof fname));) { emsg("Unpacking %s to %s", fname, work); nap(15); }
         emsg("Source unpacked in %s", work);
@@ -1025,7 +1058,7 @@ static int build_item(item *it, int idx, int total) {
         }
         check_line("whether the slop is fresh", "yes");
         {
-            char deps[256], d[48], what[64], res[300];
+            char deps[640], d[48], what[64], res[300];
             expand(p, it->use, p->depends, deps, sizeof deps);
             for (const char *s = deps; (s = word(s, d, sizeof d));) {
                 atom a;
@@ -1043,7 +1076,7 @@ static int build_item(item *it, int idx, int total) {
         if (src) kfree(src);
         {
             char what[96];
-            char deps[256];
+            char deps[640];
             expand(p, it->use, p->depends, deps, sizeof deps);
             ksnprintf(what, sizeof what, "%s (+ %s)", p->name, deps[0] ? deps : "no libraries");
             progress(70, "LINK", what);
@@ -1113,7 +1146,7 @@ static int build_item(item *it, int idx, int total) {
     if (it->act == 'U' || it->act == 'D') emsg("Safely unmerging already-installed instance %s-%s...", p->name, it->oldver);
 
     /* record it */
-    char deps[256], libs[200] = "", fh[20], rb[1200];
+    char deps[640], libs[200] = "", fh[20], rb[2400];
     expand(p, it->use, p->depends, deps, sizeof deps);
     lib_closure(deps, libs, sizeof libs, 0);
     file_hash(dest, fh);
@@ -1180,6 +1213,7 @@ static int run_merge(const char *verb) {
     item *last = 0;
     for (int i = 0; i < mln; i++) if (ml[i].target) last = &ml[i];
     if (!last) kputs("everything is up to date now.\n");
+    else if (!strcmp(last->p.type, "meta")) kprintf("the whole set is in: spm tree %s\n", last->p.name);
     else if (!strcmp(last->p.type, "bin") && slop_hosted && !p_bin_on_path)
         kprintf("run it with: %s/%s\n      (just %s from your next login on: your ~/.profile puts %s on PATH once it exists)\n",
                 p_bin, last->p.name, last->p.name, p_bin);
@@ -1345,11 +1379,17 @@ static int cmd_remove(int argc, char **argv) {
 }
 static int cmd_list(const char *filter) {
     fs_node *items[MAXPKG];
-    int n = fs_list(p_ports, items, MAXPKG), shown = 0;
+    int n = fs_list(p_ports, items, MAXPKG), shown = 0, bycat = 0;
+    /* "spm list games": a whole category */
+    for (int i = 0; i < n && filter && !bycat; i++) {
+        port p;
+        if (items[i]->dir && !parse_port(items[i]->path, &p, 1) && !strcmp(p.cat, filter)) bycat = 1;
+    }
     for (int i = 0; i < n; i++) {
         port p;
         if (!items[i]->dir || parse_port(items[i]->path, &p, 1)) continue;
-        if (filter && !strstr(p.name, filter) && !strstr(p.desc, filter) && !strstr(p.cat, filter)) continue;
+        if (bycat && strcmp(p.cat, filter)) continue;
+        if (filter && !bycat && !strstr(p.name, filter) && !strstr(p.desc, filter) && !strstr(p.cat, filter)) continue;
         rec r;
         int inst = !read_rec(p.name, &r);
         char nm[64];
@@ -1359,6 +1399,7 @@ static int cmd_list(const char *filter) {
         kprintf("%c %-20s %-6s ", inst ? '*' : ' ', nm, p.version);
         console_set_color(c);
         if (inst && vercmp(p.version, r.version) > 0) colored(C_CYAN, "[update] ");
+        if (!strcmp(p.type, "meta")) colored(C_MAG, "[set] ");
         kprintf("%.48s\n", p.desc);
         shown++;
     }
@@ -1393,6 +1434,43 @@ static int cmd_search(const char *filter) {
         shown++;
     }
     kprintf("[ Applications found : %d ]\n", shown);
+    return 0;
+}
+static int cmd_categories(void) {
+    fs_node *items[MAXPKG];
+    static port ports[MAXPKG];
+    int n = fs_list(p_ports, items, MAXPKG), k = 0;
+    for (int i = 0; i < n; i++) if (items[i]->dir && !parse_port(items[i]->path, &ports[k], 1)) k++;
+    char done[32][24];
+    int nd = 0;
+    for (int i = 0; i < k; i++) {
+        int seen = 0;
+        for (int j = 0; j < nd; j++) if (!strcmp(done[j], ports[i].cat)) seen = 1;
+        if (seen || nd == 32) continue;
+        kstrlcpy(done[nd++], ports[i].cat, 24);
+    }
+    /* sorted by name */
+    for (int i = 0; i < nd; i++) for (int j = i + 1; j < nd; j++)
+        if (strcmp(done[j], done[i]) < 0) { char t[24]; memcpy(t, done[i], 24); memcpy(done[i], done[j], 24); memcpy(done[j], t, 24); }
+    for (int c = 0; c < nd; c++) {
+        int cnt = 0;
+        for (int i = 0; i < k; i++) cnt += !strcmp(ports[i].cat, done[c]);
+        char head[48];
+        ksnprintf(head, sizeof head, "%-10s", done[c]);
+        colored(C_GREEN, head);
+        kprintf(" %2d  ", cnt);
+        int col = 16;
+        for (int i = 0; i < k; i++) {
+            if (strcmp(ports[i].cat, done[c])) continue;
+            int l = (int)strlen(ports[i].name) + 1;
+            if (col + l > 78) { kputs("\n                "); col = 16; }
+            colored(is_installed(ports[i].name) ? C_GREEN : 0x07, ports[i].name);
+            kputc(' ');
+            col += l;
+        }
+        kputc('\n');
+    }
+    kprintf("\n%d ports in %d categories (green = installed). spm list <category> shows one.\n", k, nd);
     return 0;
 }
 static int cmd_installed(void) {
@@ -1487,7 +1565,7 @@ static void tree(const char *name, const char *prefix, int last, int depth, int 
     if (have && p.nflags) { char u[96]; use_string(&p, port_use(&p), u, sizeof u); kprintf("  USE=\"%s\"", u); }
     kputc('\n');
     if (!have || depth > 8) return;
-    char deps[256], d[48], np[96];
+    char deps[640], d[48], np[96];
     expand(&p, port_use(&p), p.depends, deps, sizeof deps);
     int cnt = 0, k = 0;
     for (const char *s = deps; (s = word(s, d, sizeof d));) cnt++;
@@ -1664,6 +1742,13 @@ static int cmd_verify(int argc, char **argv) {
         rec r;
         if (read_rec(names[i], &r)) { fail("%s is not installed", names[i]); bad++; continue; }
         char h[20], label[96];
+        if (!strcmp(r.type, "meta")) {
+            ksnprintf(label, sizeof label, "%s/%s-%s", r.cat, names[i], r.version);
+            kprintf(" * %-28s ", label);
+            colored(C_GREEN, "ok       ");
+            colored(C_GREY, "(a set: no files of its own)\n");
+            continue;
+        }
         int st = file_hash(r.file, h);
         ksnprintf(label, sizeof label, "%s/%s-%s", r.cat, names[i], r.version);
         kprintf(" * %-28s ", label);
@@ -1874,7 +1959,8 @@ static void usage(void) {
           "  spm remove <pkg>...    uninstall (alias: unmerge)\n"
           "  spm depclean           remove what nothing in @world needs anymore\n"
           "  spm reinstall <pkg>    rebuild and reinstall\n"
-          "  spm list | search <w>  the ports tree\n"
+          "  spm list [category]    the ports tree (spm categories: by category)\n"
+          "  spm search <word>      search names, categories, descriptions\n"
           "  spm info [pkg]         a port in detail, or spm's own setup\n"
           "  spm use [pkg [+f -f]]  show or set USE flags (--global for all ports)\n"
           "  spm tree <pkg>         its dependency tree\n"
@@ -1947,7 +2033,8 @@ int spm_main(int argc, char **argv) {
     const char *c = na ? args[0] : "help";
     char **rest = args + 1;
     int nr = na ? na - 1 : 0;
-    if (!strcmp(c, "list")) return cmd_list(0);
+    if (!strcmp(c, "list")) return cmd_list(nr ? rest[0] : 0);
+    if (!strcmp(c, "categories") || !strcmp(c, "cats")) return cmd_categories();
     if (!strcmp(c, "search")) { if (!nr) { kputs("usage: spm search <word>\n"); return 1; } return cmd_search(rest[0]); }
     if (!strcmp(c, "installed")) return cmd_installed();
     if (!strcmp(c, "world")) return cmd_world();

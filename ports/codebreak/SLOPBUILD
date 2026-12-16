@@ -1,0 +1,8 @@
+name=codebreak
+version=1.0
+type=bin
+category=games
+description=crack the 4-digit slop code (mastermind): * right place, o wrong place
+depends=
+sources=main.slop
+author=the SlopOS slop collective

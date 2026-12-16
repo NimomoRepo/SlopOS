@@ -1,0 +1,8 @@
+name=collatz
+version=1.0
+type=bin
+category=sci
+description=the 3n+1 problem, charted: collatz <n>
+depends=libslop
+sources=main.slop
+author=the SlopOS slop collective

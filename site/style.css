@@ -69,7 +69,7 @@ table.ports { width: 100%; border-collapse: collapse; font-size: 15px; }
 .ports td { border-bottom: 1px solid var(--line); padding: 8px 10px; vertical-align: top; }
 .ports td:nth-child(4) { color: var(--dim); font-family: var(--mono); font-size: 13px; }
 .tag { font: 700 11px var(--mono); padding: 2px 7px; border-radius: 99px; text-transform: uppercase; }
-.tag-bin { background: #39ff1422; color: var(--slop); } .tag-lib { background: #2de2ff22; color: var(--cyan); }
+.tag-bin { background: #39ff1422; color: var(--slop); } .tag-lib { background: #2de2ff22; color: var(--cyan); } .tag-meta { background: #ff2fb322; color: var(--pink); }
 
 .demo-shell { border: 3px solid #000; border-radius: 12px; overflow: hidden; box-shadow: 8px 8px 0 var(--pink); margin-top: 18px; background: #000; }
 .demo-bar { display: flex; align-items: center; gap: 7px; padding: 9px 12px; background: #1b1f20; font: 13px var(--mono); color: var(--dim); }

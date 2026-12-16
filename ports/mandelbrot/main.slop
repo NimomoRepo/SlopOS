@@ -1,0 +1,33 @@
+# mandelbrot: fixed-point maths (1.0 = 4096), because SlopScript has no floats.
+let W = 72
+let ITER = 28
+if argc() > 1 and isnum(arg(1)) then W = num(arg(1)) end
+if argc() > 2 and isnum(arg(2)) then ITER = num(arg(2)) end
+if W < 10 then W = 10 end
+let H = W * 11 / 36
+let ONE = 4096
+let SHADES = " .:-=+*#%@"
+let COLS = "01 09 03 11 02 10 14 12 13 15"
+for row = 0 to H - 1 do
+    let ci = -5000 + row * 10000 / H
+    for col = 0 to W - 1 do
+        let cr = -8600 + col * 11600 / W
+        let zr = 0
+        let zi = 0
+        let i = 0
+        while i < ITER and zr * zr + zi * zi < 4 * ONE * ONE do
+            let t = (zr * zr - zi * zi) / ONE + cr
+            zi = 2 * zr * zi / ONE + ci
+            zr = t
+            i = i + 1
+        end
+        if i == ITER then write " "
+        else
+            let k = i * 9 / ITER
+            if USE_color then color(num(sub(COLS, k * 3, 2))) end
+            write sub(SHADES, k + 1, 1)
+            color(7)
+        end
+    end
+    print ""
+end

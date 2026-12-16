@@ -1,0 +1,8 @@
+name=slop-fun
+version=1.0
+type=meta
+category=virtual
+description=all the fun stuff: mascots, rainbows, trains, fish
+depends=slopsay fortune slopgen matrix bigtext rainbow 8ball excuse slopomotive slopquarium slopify
+sources=
+author=the SlopOS slop collective

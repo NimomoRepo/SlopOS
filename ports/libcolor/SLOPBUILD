@@ -1,0 +1,8 @@
+name=libcolor
+version=1.0
+type=lib
+category=dev-slop
+description=console colours, rainbows and progress bars
+depends=libslop
+sources=color.slop
+author=the SlopOS slop collective

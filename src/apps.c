@@ -318,7 +318,7 @@ void app_pad(const char *path) {
 /* ================= Slop Store ================= */
 #define ST_HEAD 84
 #define CARD_H 104
-static spm_pkg st_pkgs[64];
+static spm_pkg st_pkgs[128];
 typedef struct { int scroll; } store_st;
 static uint32_t pkg_color(const char *n) {
     static const uint32_t cols[] = { 0x2f7ff5, 0x2ea44f, 0xf06a00, 0xb4009e, 0xe0442c, 0x0e9aa7, 0x7a5af8, 0xd4a300 };
@@ -346,7 +346,7 @@ static void store_buttons(spm_pkg *p, int x, int y, int w, int *bx, int *bw, int
 }
 static void store_paint(win *w, const gctx *g, int cw, int ch) {
     store_st *s = w->st;
-    int n = spm_list_ports(st_pkgs, 64);
+    int n = spm_list_ports(st_pkgs, 128);
     int rows = (n + 1) / 2, content = rows * (CARD_H + 12) + 12, view = ch - ST_HEAD;
     if (s->scroll > content - view) s->scroll = content - view;
     if (s->scroll < 0) s->scroll = 0;
@@ -364,6 +364,7 @@ static void store_paint(win *w, const gctx *g, int cw, int ch) {
         g_rrect_grad(&lg, x + 14, y + 14, 46, 46, 12, g_mix(c, 0xffffff, 60), c, 0);
         char ini[2] = { (char)(p->name[0] >= 'a' && p->name[0] <= 'z' ? p->name[0] - 32 : p->name[0]), 0 };
         if (!strncmp(p->name, "lib", 3)) ini[0] = 'L';
+        if (!strcmp(p->type, "meta")) ini[0] = '@';
         g_text_center(&lg, &font_ui_big, x + 14, y + 25, 46, ini, 0xffffff);
         g_text(&lg, &font_ui_bold, x + 72, y + 14, p->name, 0x1d2733);
         char meta[96];
@@ -390,7 +391,7 @@ static void store_mouse(win *w, int x, int y, int btn, int down) {
     if (btn != 1 || down != 1) return;
     int cw, ch;
     wm_client_size(w, &cw, &ch);
-    int n = spm_list_ports(st_pkgs, 64), view = ch - ST_HEAD;
+    int n = spm_list_ports(st_pkgs, 128), view = ch - ST_HEAD;
     int content = ((n + 1) / 2) * (CARD_H + 12) + 12;
     if (x >= cw - 14 && y >= ST_HEAD) { s->scroll = ui_scrollbar_click(y, ST_HEAD + 4, view - 8, content, view, s->scroll); return; }
     if (y < ST_HEAD) return;
@@ -629,8 +630,8 @@ static void about_paint(win *w, const gctx *g, int cw, int ch) {
     uname(&u);
     uint32_t up = (uint32_t)si.uptime, unit = si.mem_unit ? si.mem_unit : 1;
     uint32_t total = (uint32_t)((uint64_t)si.totalram * unit / 1048576), used = total - (uint32_t)((uint64_t)(si.freeram + si.bufferram) * unit / 1048576);
-    spm_pkg pk[64];
-    int n = spm_list_ports(pk, 64), inst = 0;
+    spm_pkg pk[128];
+    int n = spm_list_ports(pk, 128), inst = 0;
     for (int i = 0; i < n; i++) inst += pk[i].installed;
     char lines[6][96];
     ksnprintf(lines[0], 96, "Kernel        Linux %s (%s)", u.release, u.machine);

@@ -1,0 +1,8 @@
+name=base
+version=1.0
+type=bin
+category=sci
+description=number bases: base 255, base ff 16, base 101 2
+depends=libmath libslop
+sources=main.slop
+author=the SlopOS slop collective

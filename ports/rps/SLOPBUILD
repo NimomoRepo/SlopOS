@@ -1,0 +1,10 @@
+name=rps
+version=1.0
+type=bin
+category=games
+description=rock, paper, scissors against the slop: rps [rounds]
+depends=libslop
+sources=main.slop
+use=spock
+use.spock=adds lizard and spock (the expanded rules)
+author=the SlopOS slop collective

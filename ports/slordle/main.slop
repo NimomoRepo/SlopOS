@@ -1,0 +1,52 @@
+# slordle: six tries to find the word.
+#   [x] / green: right letter, right place
+#   (x) / yellow: in the word, somewhere else
+use libslop
+
+let words = "slops|kerne|vibes|crash|patch|build|merge|stack|queue|debug|cloud|pixel|token|shell|linux"
+words = words + "|regex|cache|proxy|tests|grind|hacks|panic|fetch|forks|bytes|loops|nerds|typed|lambs|spoon"
+let secret = item(words, rand(count(words)))
+if argc() > 1 and len(arg(1)) == 5 then secret = lower(arg(1)) end
+
+func mark(guess)
+    let rest = ""
+    for i = 0 to 4 do
+        if sub(guess, i, 1) != sub(secret, i, 1) then rest = rest + sub(secret, i, 1) end
+    end
+    for i = 0 to 4 do
+        let c = sub(guess, i, 1)
+        if c == sub(secret, i, 1) then
+            if USE_color then
+                color(10)
+                write " " + upper(c) + " "
+            else write "[" + c + "]" end
+        elif find(rest, c) >= 0 then
+            let p = find(rest, c)
+            rest = sub(rest, 0, p) + sub(rest, p + 1, len(rest))
+            if USE_color then
+                color(14)
+                write " " + c + " "
+            else write "(" + c + ")" end
+        else
+            if USE_color then color(8) end
+            write " " + c + " "
+        end
+        color(7)
+    end
+    print ""
+end
+
+print "SLORDLE. six tries, five letters."
+let won = false
+let tries = 0
+while tries < 6 and not won do
+    let g = lower(input("guess " + str(tries + 1) + "/6: "))
+    if len(g) != 5 then print "five letters, please."
+    else
+        tries = tries + 1
+        mark(g)
+        if g == secret then won = true end
+    end
+end
+if won then print "got it in " + str(tries) + "! certified slop genius."
+else print "out of tries. it was: " + secret end

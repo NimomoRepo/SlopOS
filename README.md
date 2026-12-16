@@ -192,12 +192,27 @@ sha256; set `LINUX_TARBALL=/path/to/linux_6.17.0.orig.tar.gz` to use a local cop
 
 ## Packages
 
+### The ports tree: 51 ports in 8 categories
+
+| category | ports |
+|---|---|
+| `games` | tictactoe, hangman, rps (`+spock`), slopjack (blackjack), slordle (wordle), life (Conway), codebreak (mastermind), snake, guess, fizzbuzz |
+| `fun` | slopsay, fortune, slopgen, matrix, bigtext, rainbow, 8ball, excuse, slopomotive (`sl`), slopquarium, slopify |
+| `app-text` | caesar, morse, piglatin, slopsum (lorem ipsum), wordfreq, rot13, slopwc |
+| `sci` | factor, base, mandelbrot (integer maths only), collatz, primes, calc |
+| `app-misc` | cal, bigclock, pomodoro, passgen, roll (`3d6+2`), todo, hello |
+| `sys-apps` | slopstat (load, memory and uptime from `/proc`, with bars) |
+| `dev-slop` | libslop, libascii, libmath, libcolor, libgrid, libfont |
+| `virtual` | sets: `slop-games`, `slop-fun`, `slop-tools` (`type=meta`: no code, just dependencies) |
+
+`spm categories` shows them; `spm list games` lists one category; `spm install slop-games` installs every game.
+
 A port is a directory under `ports/` with a `SLOPBUILD` file and SlopScript sources:
 
 ```
 name=myapp
 version=0.1
-type=bin                  # or lib
+type=bin                  # or lib, or meta (a set: only depends=)
 description=my very own slop
 category=local
 depends=libslop           # space-separated; libslop>=1.0 works too

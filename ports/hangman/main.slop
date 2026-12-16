@@ -1,0 +1,58 @@
+# hangman: guess the word one letter at a time. every miss, the slop rises.
+use libslop
+
+let words = "slop|kernel|compiler|synergy|blockchain|terminal|package|cinnamon|gentoo|portage|vibes"
+words = words + "|artisanal|deploy|serverless|monolith|framework|keyboard|segfault|bootloader|desktop"
+let word = item(words, rand(count(words)))
+if argc() > 1 then word = lower(arg(1)) end
+let guessed = ""
+let lives = 6
+
+func shown()
+    let s = ""
+    for i = 0 to len(word) - 1 do
+        let c = sub(word, i, 1)
+        if find(guessed, c) >= 0 then s = s + c + " " else s = s + "_ " end
+    end
+    return s
+end
+func solved()
+    for i = 0 to len(word) - 1 do
+        if find(guessed, sub(word, i, 1)) < 0 then return false end
+    end
+    return true
+end
+func bucket()
+    let level = 6 - lives
+    print "   \\        /"
+    let r = 6
+    while r >= 1 do
+        if r <= level then print "    |~~~~~~|" else print "    |      |" end
+        r = r - 1
+    end
+    print "    '------'   slop level: " + str(level) + "/6"
+end
+
+print "HANGMAN, slop edition. " + str(len(word)) + " letters."
+while lives > 0 and not solved() do
+    print ""
+    print "  " + shown() + "   tried: " + guessed
+    let g = lower(input("letter: "))
+    if len(g) != 1 or find("abcdefghijklmnopqrstuvwxyz", g) < 0 then
+        print "one letter, please."
+    elif find(guessed, g) >= 0 then
+        print "you already tried " + g + "."
+    else
+        guessed = guessed + g
+        if find(word, g) >= 0 then
+            print "yes! " + g + " is in it."
+        else
+            lives = lives - 1
+            print "no " + g + ". the slop rises."
+            bucket()
+        end
+    end
+end
+print ""
+if solved() then print "  " + shown() + "  you got it! the slop recedes."
+else print "the bucket overflows. the word was: " + word end

@@ -3,6 +3,8 @@
  * the code being parsed is executed or merely skipped, so the same parser
  * does syntax checking, skipping untaken branches, and execution. */
 #include "slopscript.h"
+#include <time.h>
+#include <stdlib.h>
 #include "lib.h"
 #include "console.h"
 #include "fs.h"
@@ -26,6 +28,9 @@ static struct {
     tok *t; int n, p;
     char *lit; size_t litpos;            /* literal pool (never collected) */
     char *space[2]; size_t half; int cur; size_t used;  /* GC'd string heap */
+    /* inside a function the collector can't run (temporaries live on the C
+     * stack), so the heap spills into chunks until the next top-level gc */
+    char *chunk[64]; size_t chunkcap[64], chunkused[64]; int nchunk;
     var g[MAXG]; int ng;
     var l[MAXL]; int nl, fb;
     func f[MAXF]; int nf;
@@ -64,15 +69,40 @@ static int stack_low_ok(void) {
 
 /* ---------- memory ---------- */
 static char *salloc(size_t n) {
-    if (S.used + n > S.half) { error("out of memory (too much slop in one string)"); return 0; }
-    char *p = S.space[S.cur] + S.used;
-    S.used += n;
+    if (S.used + n <= S.half) {
+        char *p = S.space[S.cur] + S.used;
+        S.used += n;
+        return p;
+    }
+    int k = S.nchunk - 1;
+    if (k < 0 || S.chunkused[k] + n > S.chunkcap[k]) {
+        size_t cap = n > S.half ? n : S.half;
+        if (S.nchunk == 64 || n > S.half || !(S.chunk[S.nchunk] = kmalloc(cap))) {
+            error("out of memory (too much slop in one string)");
+            return 0;
+        }
+        k = S.nchunk++;
+        S.chunkcap[k] = cap;
+        S.chunkused[k] = 0;
+    }
+    char *p = S.chunk[k] + S.chunkused[k];
+    S.chunkused[k] += n;
     return p;
 }
-static int in_from(const char *s) { return s >= S.space[S.cur] && s < S.space[S.cur] + S.half; }
+static void free_chunks(void) {
+    for (int i = 0; i < S.nchunk; i++) kfree(S.chunk[i]);
+    S.nchunk = 0;
+}
+static int in_from(const char *s) {
+    if (s >= S.space[S.cur] && s < S.space[S.cur] + S.half) return 1;
+    for (int i = 0; i < S.nchunk; i++) if (s >= S.chunk[i] && s < S.chunk[i] + S.chunkcap[i]) return 1;
+    return 0;
+}
+static int gc_full;
 static void gc_val(val *v, char *to, size_t *pos) {
     if (v->type != V_STR || !in_from(v->s)) return;
     size_t n = strlen(v->s) + 1;
+    if (*pos + n > S.half) { gc_full = 1; return; }
     memcpy(to + *pos, v->s, n);
     v->s = to + *pos;
     *pos += n;
@@ -83,8 +113,10 @@ static void gc(void) {
     for (int i = 0; i < S.ng; i++) gc_val(&S.g[i].v, to, &pos);
     for (int i = 0; i < S.nl; i++) gc_val(&S.l[i].v, to, &pos);
     gc_val(&S.rv, to, &pos);
+    if (gc_full) { error("out of memory (more live slop than the heap holds)"); return; }
     S.cur = !S.cur;
     S.used = pos;
+    free_chunks();
 }
 
 static val vint(int32_t i) { val v = { V_INT, i, 0 }; return v; }
@@ -414,7 +446,8 @@ static const struct { const char *name; int nargs; } builtins[] = {
     { "input", 1 }, { "num", 1 }, { "str", 1 }, { "len", 1 }, { "sub", 3 }, { "chr", 1 },
     { "ord", 1 }, { "rand", 1 }, { "arg", 1 }, { "argc", 0 }, { "readfile", 1 }, { "writefile", 2 },
     { "clear", 0 }, { "color", 1 }, { "gotoxy", 2 }, { "sleep", 1 }, { "time", 0 }, { "getkey", 0 },
-    { "upper", 1 }, { "lower", 1 }, { "exists", 1 }, { "find", 2 }, { "isnum", 1 }, { 0, 0 },
+    { "upper", 1 }, { "lower", 1 }, { "exists", 1 }, { "find", 2 }, { "isnum", 1 },
+    { "date", 0 }, { "now", 0 }, { "env", 1 }, { 0, 0 },
 };
 static int parse_int(const char *s, int32_t *out) {
     while (kisspace(*s)) s++;
@@ -507,6 +540,17 @@ static val builtin(tok *name, val *a, int n) {
         return vint(r ? (int32_t)(r - h) : -1);
     }
     case 22: { int32_t v; return vint(a[0].type == V_INT || parse_int(a[0].s, &v)); }
+    case 23: { /* date(): "YYYY-MM-DD HH:MM:SS W", W = day of the week, 0 = Sunday */
+        time_t t = time(0);
+        struct tm tm;
+        localtime_r(&t, &tm);
+        char b[40];
+        ksnprintf(b, sizeof b, "%04d-%02d-%02d %02d:%02d:%02d %d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
+                  tm.tm_hour, tm.tm_min, tm.tm_sec, tm.tm_wday);
+        return vstr(b);
+    }
+    case 24: return vint((int32_t)time(0));
+    case 25: { const char *e = getenv(tostr(a[0])); return vstr(e ? e : ""); }
     }
     return vint(0);
 }
@@ -524,7 +568,7 @@ static void stmt(int run) {
     run = run && !S.ret && !S.brk && !S.err;
     if (run) {
         if (poll_break()) return;
-        if (S.depth == 0 && S.used > S.half / 2) gc();
+        if (S.depth == 0 && (S.used > S.half / 2 || S.nchunk)) gc();
     }
     tok *t = cur();
     if (is_kw(t, "let")) {
@@ -706,6 +750,8 @@ static void block(int run) {
 /* ---------- entry points ---------- */
 static void reset(const char *name) {
     kfree(S.t); kfree(S.lit); kfree(S.space[0]); kfree(S.space[1]);
+    free_chunks();
+    gc_full = 0;
     memset(&S, 0, sizeof S);
     S.name = name;
 }
@@ -728,10 +774,8 @@ int slop_run(const char *src, const char *name, int argc, char **argv) {
     reset(name);
     uint8_t color = console_get_color();
     S.argc = argc; S.argv = argv;
-    size_t total, used;
-    heap_stats(&total, &used);
-    S.half = (total - used) / 4;
-    if (S.half > (4u << 20)) S.half = 4u << 20;
+    /* plain Linux malloc underneath: 2 x 4 MiB, more in chunks when needed */
+    S.half = 4u << 20;
     S.space[0] = kmalloc(S.half);
     S.space[1] = kmalloc(S.half);
     int r = 1;

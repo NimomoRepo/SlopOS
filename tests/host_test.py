@@ -100,6 +100,12 @@ rc, out = sh(["spm", "sync"])
 check("spm sync verifies every port's Manifest", rc == 0 and ", 0 failed, 0 missing" in out, out[-600:])
 rc, out = sh(["spm", "verify"])
 check("spm verify", rc == 0 and "intact" in out, out)
+rc, out = sh(["spm", "-f", "install", "slop-tools"], timeout=300)
+check("spm installs a whole set (virtual/slop-tools)", rc == 0 and "the whole set is in" in out, out[-800:])
+check("... and its programs run", "2^3 * 3^2 * 5" in sh([os.path.join(home, ".local/bin/factor"), "360"])[1]
+      and "February 2024" in sh([os.path.join(home, ".local/bin/cal"), "2", "2024"])[1])
+rc, out = sh(["spm", "categories"])
+check("spm categories", "virtual" in out and "games" in out and " ports in " in out, out)
 check("spm keeps its state in ~/.local/share/slopos/spm",
       os.path.exists(os.path.join(home, ".local/share/slopos/spm/world")) and
       os.listdir(os.path.join(home, ".local/share/slopos/spm/packages")))

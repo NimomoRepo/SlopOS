@@ -1,0 +1,57 @@
+# cal: this month, or any month: cal 12 2026
+use libslop
+
+let d = date()
+let year = num(sub(d, 0, 4))
+let month = num(sub(d, 5, 2))
+let today = num(sub(d, 8, 2))
+let thismonth = true
+if argc() > 2 and isnum(arg(1)) and isnum(arg(2)) then
+    month = num(arg(1))
+    year = num(arg(2))
+    thismonth = month == num(sub(d, 5, 2)) and year == num(sub(d, 0, 4))
+end
+if month < 1 or month > 12 then
+    print "months go from 1 to 12"
+    return
+end
+func leap(y)
+    return (y % 4 == 0 and y % 100 != 0) or y % 400 == 0
+end
+func days(m, y)
+    if m == 2 then
+        if leap(y) then return 29 end
+        return 28
+    end
+    if m == 4 or m == 6 or m == 9 or m == 11 then return 30 end
+    return 31
+end
+# day of the week, 0 = Sunday (Sakamoto's method)
+func weekday(y, m, dd)
+    let t = "032503514624"
+    if m < 3 then y = y - 1 end
+    return (y + y / 4 - y / 100 + y / 400 + num(sub(t, m - 1, 1)) + dd) % 7
+end
+let names = "January|February|March|April|May|June|July|August|September|October|November|December"
+print center(item(names, month - 1) + " " + str(year), 28)
+print " Su  Mo  Tu  We  Th  Fr  Sa"
+let first = weekday(year, month, 1)
+write "    " * first
+let col = first
+for day = 1 to days(month, year) do
+    if thismonth and day == today then
+        if USE_color then
+            write " "
+            color(10)
+            write padleft(str(day), 2)
+            color(7)
+            write " "
+        else write "[" + padleft(str(day), 2) + "]" end
+    else write " " + padleft(str(day), 2) + " " end
+    col = col + 1
+    if col == 7 then
+        print ""
+        col = 0
+    end
+end
+if col != 0 then print "" end
